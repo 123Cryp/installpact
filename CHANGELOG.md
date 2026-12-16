@@ -2,6 +2,12 @@
 
 Project versions. The first line of `contract_deploy.py` (`# v0.2.16`) is the GenVM runner version required by GenLayer Studio, not the project version, and is intentionally unchanged.
 
+## 1.0.0
+
+First tagged release. The contract code is byte-identical to 0.2.19 (`contract.py` and `contract_deploy.py` unchanged); the version number only labels the first public release. Changes since 0.2.19: the deployed contract address is set as the default in `index.html`, and the version labels in `VERSION` and `README.md`.
+
+Verification: 539 offline stub tests pass on both contract files. A full agreement lifecycle (three installments: on time with a jury-confirmed appeal, paid in the cure period, and unproven with a declared default) was run on GenLayer Studio and settled as GRADUATED with a balanced accounting view. Behavior beyond GenLayer Studio is untested.
+
 ## 0.2.19
 
 Targeted hardening of the Blockscout transaction parser (`_digits`, `_json_int`, `_erc20_transfer`, `_extract_tx`; contract lines 156-292 only). Checked against the official Blockscout v2 OpenAPI schema (`blockscout/blockscout-api-v2-swagger`, `swagger.yaml`, commit `bfc604de`, 2025-11-28). No storage, interface, frontend, appeal, settlement, breach, jury, deadline or evidence-integrity changes (`tools/compat_check.py` against v0.2.18: compatible; `index.html` identical).

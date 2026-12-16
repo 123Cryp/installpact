@@ -1,6 +1,6 @@
 # InstallPact
 
-Version 0.2.19. A dispute protocol for an agreement paid in N on-chain installments, written as a GenLayer Intelligent Contract.
+Version 1.0.0 (contract code identical to 0.2.19). A dispute protocol for an agreement paid in N on-chain installments, written as a GenLayer Intelligent Contract.
 
 One party (the payee) stakes GEN and fixes the whole payment schedule at creation: receiving address, payer address, token, amount per installment, due time per installment, grace period and the explorer domains that count as evidence. The other party (the payer) matches the stake exactly. Each installment is then proven from explorer transaction JSON with integer math, and the stakes settle in proportion to how many installments were actually paid.
 
