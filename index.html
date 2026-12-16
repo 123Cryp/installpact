@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>InstallPact - installment agreements with proof and disputes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F6F6F4;--surface:#FFFFFF;--border:#E3E3DF;--text:#1B1C1F;--text2:#5C5E66;--muted:#8A8C94;
+  --sig:#3F3FA6;--sig-soft:#ECECFA;--sig-ink:#FFFFFF;
+  --ok:#1F7A4D;--warn:#9A6700;--bad:#B42318;--info:#1F5FAE;
+  --ok-soft:#E7F4EC;--warn-soft:#FBF1DC;--bad-soft:#FBE8E6;--info-soft:#E6EFFA;
+  --shadow:0 1px 2px rgba(0,0,0,.06),0 4px 12px rgba(0,0,0,.04);
+  --radius:12px;
+}
+:root[data-theme="dark"]{
+  --bg:#121315;--surface:#1A1B1E;--border:#2B2C31;--text:#ECECEE;--text2:#A4A6AD;--muted:#7A7C84;
+  --sig:#9A9BFF;--sig-soft:#25264A;--sig-ink:#121315;
+  --ok:#4CC38A;--warn:#E5A23C;--bad:#F97066;--info:#6AA8F0;
+  --ok-soft:#173226;--warn-soft:#382B12;--bad-soft:#3A1B18;--info-soft:#16263B;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 12px rgba(0,0,0,.25);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:400 15px/1.5 "Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
+h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.01em}
+h1{font-size:26px;line-height:1.2}
+h2{font-size:18px}
+h3{font-size:15px}
+p{margin:0}
+a{color:var(--sig)}
+button,input,select,textarea{font:inherit;color:inherit}
+.hide{display:none!important}
+.muted{color:var(--muted)}.sec{color:var(--text2)}
+.small{font-size:13px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;word-break:break-all}
+
+/* layout */
+.app{min-height:100vh;display:flex;flex-direction:column}
+.top{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--border);padding-top:env(safe-area-inset-top)}
+.top-in{max-width:1120px;margin:0 auto;display:flex;align-items:center;gap:8px;padding:10px 12px}
+@media(min-width:480px){.top-in{gap:10px;padding:10px 16px}}
+#walletBtn{min-width:0;max-width:150px;padding:0 12px}
+#walletTxt{overflow:hidden;text-overflow:ellipsis}
+.logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px;min-width:0;text-decoration:none;color:var(--text);margin-right:auto}
+.logo svg{width:28px;height:28px;color:var(--sig)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--border);background:var(--surface);cursor:pointer;font-weight:500;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--sig)}
+.btn.primary{background:var(--sig);border-color:var(--sig);color:var(--sig-ink)}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.small{height:36px;padding:0 12px;font-size:14px}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.icon-btn{width:40px;padding:0}
+.btn svg{width:18px;height:18px}
+.wrap{flex:1;width:100%;max-width:1120px;margin:0 auto;padding:16px 16px 96px;display:flex;gap:24px}
+.side{display:none}
+.main{flex:1;min-width:0}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--border);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+.tabbar a,.side a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;flex:1;min-height:56px;color:var(--text2);text-decoration:none;font-size:12px;font-weight:500}
+.tabbar a svg,.side a svg{width:22px;height:22px}
+.tabbar a.on{color:var(--sig)}
+@media(min-width:1024px){
+  .tabbar{display:none}
+  .wrap{padding-bottom:48px}
+  .side{display:flex;flex-direction:column;gap:4px;width:200px;flex:none;position:sticky;top:76px;align-self:flex-start}
+  .side a{flex-direction:row;justify-content:flex-start;gap:12px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid transparent;font-size:15px}
+  .side a.on{border-color:var(--sig);color:var(--sig);background:var(--surface)}
+  h1{font-size:36px}
+}
+
+/* cards */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px}
+.stack{display:flex;flex-direction:column;gap:16px}
+.row{display:flex;align-items:center;gap:12px}
+.between{justify-content:space-between}
+.wrapx{flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.grid3{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media(min-width:720px){.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}.grid3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.section-title{display:flex;align-items:center;justify-content:space-between;margin:8px 0 12px}
+
+/* hero */
+.hero{display:grid;gap:16px;grid-template-columns:1fr;align-items:center;padding:8px 0}
+@media(min-width:720px){.hero{grid-template-columns:1.1fr .9fr}}
+.pill{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);font-size:13px;color:var(--text2)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.on{background:var(--ok)}
+.lede{color:var(--text2);margin:8px 0 16px;max-width:46ch}
+.hero svg.art{width:100%;height:auto;max-height:230px}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.art .bar{animation:rise .6s ease both}
+.art .bar:nth-child(2){animation-delay:.08s}.art .bar:nth-child(3){animation-delay:.16s}.art .bar:nth-child(4){animation-delay:.24s}
+@media(prefers-reduced-motion:reduce){.art .bar{animation:none}}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:720px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.stat{padding:14px;min-width:0;overflow-wrap:anywhere}
+.stat .n{font-size:24px;font-weight:600}
+.stat .l{font-size:13px;color:var(--text2)}
+.stat .s{font-size:12px;font-weight:500;margin-top:2px}
+.s.ok{color:var(--ok)}.s.warn{color:var(--warn)}.s.info{color:var(--info)}.s.muted{color:var(--muted)}
+
+/* chips */
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:500;background:var(--bg);color:var(--text2);border:1px solid var(--border);white-space:nowrap}
+.chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.chip.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.chip.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.chip.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.chip.info{background:var(--info-soft);color:var(--info);border-color:transparent}
+.opt{display:inline-flex;align-items:center;height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface);cursor:pointer;font-size:14px;font-weight:500}
+.opt[aria-pressed="true"]{border-color:var(--sig);background:var(--sig-soft);color:var(--sig)}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.sentence{font-size:16px;line-height:2.3}
+.sentence .opt,.sentence input{vertical-align:middle}
+
+/* feed */
+.feed{display:flex;flex-direction:column}
+.feed .it{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);align-items:flex-start}
+.feed .it:last-child{border-bottom:0}
+.feed .k{width:28px;height:28px;border-radius:8px;background:var(--sig-soft);color:var(--sig);display:flex;align-items:center;justify-content:center;flex:none;font-size:12px;font-weight:600}
+.feed .t{flex:1;min-width:0}
+.feed .when{font-size:12px;color:var(--muted);white-space:nowrap}
+.balanced{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);font-size:13px;color:var(--text2)}
+
+/* role cards */
+.role{display:flex;align-items:center;gap:12px;padding:12px;text-decoration:none;color:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);text-align:left;width:100%}
+.role:hover{border-color:var(--sig)}
+.role .tile{width:48px;height:48px;border-radius:12px;background:var(--sig-soft);color:var(--sig);display:flex;align-items:center;justify-content:center;flex:none}
+.role .tile svg{width:28px;height:28px}
+.role .tx{flex:1;min-width:0}
+.role .tx b{display:block;font-weight:600}
+.role .tx span{font-size:13px;color:var(--text2)}
+.role>svg{width:18px;height:18px;color:var(--muted)}
+
+/* how it works */
+details.how summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;align-items:center}
+.how-grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:12px}
+@media(min-width:720px){.how-grid{grid-template-columns:repeat(4,1fr)}}
+.how-grid .n{width:28px;height:28px;border-radius:50%;background:var(--sig);color:var(--sig-ink);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:14px;margin-bottom:8px}
+
+/* agreement items */
+.item{position:relative;display:block;text-decoration:none;color:inherit;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow),inset 0 3px 0 var(--edge,var(--border));padding:16px}
+.item:hover{border-color:var(--sig)}
+.item.ok{--edge:var(--ok)}.item.warn{--edge:var(--warn)}.item.bad{--edge:var(--bad)}.item.info{--edge:var(--info)}
+.item .ttl{font-weight:600;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.item .amt{font-size:20px;font-weight:600;margin:6px 0 2px}
+.progress{display:flex;gap:4px;margin:8px 0}
+.progress i{flex:1;height:6px;border-radius:3px;background:var(--border)}
+.progress i.ok{background:var(--ok)}.progress i.warn{background:var(--warn)}.progress i.bad{background:var(--bad)}
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{font-size:12px;font-weight:500;color:var(--muted);text-align:left;padding:8px 12px;border-bottom:1px solid var(--border)}
+.tbl td{padding:12px;border-bottom:1px solid var(--border);vertical-align:middle}
+.tbl tr.link{cursor:pointer}.tbl tr.link:hover td{background:var(--bg)}
+.only-desk{display:none}
+@media(min-width:1024px){.only-desk{display:block}.only-mob{display:none}}
+
+/* forms */
+label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500;color:var(--text2)}
+.inp{height:40px;border-radius:10px;border:1px solid var(--border);background:var(--surface);padding:0 12px;width:100%;min-width:0}
+textarea.inp{height:auto;min-height:84px;padding:10px 12px;resize:vertical}
+.inp:focus,.opt:focus-visible,.btn:focus-visible{outline:2px solid var(--sig);outline-offset:1px}
+.inline-inp{width:90px;height:36px;display:inline-block;text-align:center}
+.hint{font-size:12px;color:var(--muted)}
+.cost{display:flex;justify-content:space-between;gap:12px;font-size:14px;padding:6px 0;border-bottom:1px solid var(--border)}
+.cost:last-child{border-bottom:0}
+
+/* schedule */
+.inst{padding:14px;border:1px solid var(--border);border-radius:10px;background:var(--bg)}
+.inst .hd{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.num{width:28px;height:28px;border-radius:50%;background:var(--sig);color:var(--sig-ink);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;flex:none}
+.times{display:grid;grid-template-columns:1fr;gap:2px;margin:8px 0;font-size:13px;color:var(--text2)}
+@media(min-width:720px){.times{grid-template-columns:repeat(3,1fr)}}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+
+/* dialog + tracker */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:flex-end;justify-content:center}
+@media(min-width:720px){.scrim{align-items:center}}
+.sheet{background:var(--surface);width:100%;max-width:520px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));border:1px solid var(--border)}
+@media(min-width:720px){.sheet{border-radius:16px}}
+.track{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:16px 0}
+.track div{font-size:12px;color:var(--muted);text-align:center}
+.track div i{display:block;height:6px;border-radius:3px;background:var(--border);margin-bottom:6px}
+.track div.done{color:var(--text)}.track div.done i{background:var(--sig)}
+.track div.cur i{background:var(--sig);opacity:.5}
+.track div.err i{background:var(--bad)}
+.msg{padding:12px;border-radius:10px;font-size:14px;margin-top:8px;white-space:pre-wrap;word-break:break-word}
+.msg.ok{background:var(--ok-soft);color:var(--ok)}.msg.bad{background:var(--bad-soft);color:var(--bad)}.msg.warn{background:var(--warn-soft);color:var(--warn)}.msg.info{background:var(--info-soft);color:var(--info)}
+.toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;display:flex;flex-direction:column;gap:8px;width:calc(100% - 32px);max-width:420px;pointer-events:none}
+@media(min-width:1024px){.toasts{bottom:24px}}
+.toast{background:var(--text);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;box-shadow:var(--shadow)}
+.spin{width:16px;height:16px;border:2px solid var(--border);border-top-color:var(--sig);border-radius:50%;display:inline-block;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.empty{padding:28px 12px;text-align:center;color:var(--text2);display:flex;flex-direction:column;align-items:center;gap:12px}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;font-size:14px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;min-width:0;word-break:break-word}
+.menu{position:absolute;right:16px;top:58px;width:min(360px,calc(100vw - 32px));z-index:40;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:12px}
+.divider{height:1px;background:var(--border);margin:4px 0}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top"><div class="top-in">
+    <a class="logo" href="#/home" aria-label="InstallPact home">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="3" y="18" width="6" height="9" rx="1.5" fill="currentColor" opacity=".35"/><rect x="11" y="13" width="6" height="14" rx="1.5" fill="currentColor" opacity=".6"/><rect x="19" y="8" width="6" height="19" rx="1.5" fill="currentColor"/><path d="M4 8l4 4 6-7" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      InstallPact
+    </a>
+    <button class="btn icon-btn" id="themeBtn" aria-label="Toggle light and dark theme" title="Theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+    <button class="btn" id="walletBtn"><span class="dot" id="walletDot"></span><span id="walletTxt">Connect</span></button>
+  </div></header>
+
+  <div class="wrap">
+    <nav class="side" id="side" aria-label="Main"></nav>
+    <main class="main" id="main"></main>
+  </div>
+  <nav class="tabbar" id="tabbar" aria-label="Main"></nav>
+</div>
+<div id="menuHost"></div>
+<div id="modalHost"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script type="module">
+/* ---------------------------------------------------------------- config */
+const DEFAULT_CONTRACT_ADDRESS = "";
+const EXPLORER_URL = "https://explorer-studio.genlayer.com/address/";
+const urlContract = new URLSearchParams(location.search).get("contract");
+const stored = (() => { try { return localStorage.getItem("ip.contract") || ""; } catch (e) { return ""; } })();
+let CONTRACT = [urlContract, stored, DEFAULT_CONTRACT_ADDRESS].find((v) => /^0x[0-9a-fA-F]{40}$/.test(v || "")) || "";
+
+let sdk = null, chain = null, readClient = null;
+try {
+  const m = await import("https://esm.sh/genlayer-js@latest");
+  const c = await import("https://esm.sh/genlayer-js@latest/chains");
+  sdk = m; chain = c.studionet; readClient = m.createClient({ chain });
+} catch (e) { /* read-only mode below */ }
+
+/* ---------------------------------------------------------------- helpers */
+const $ = (s, r = document) => r.querySelector(s);
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "text") el.textContent = v;
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) {
+    if (kid === null || kid === undefined || kid === false) continue;
+    el.appendChild(typeof kid === "string" || typeof kid === "number" ? document.createTextNode(String(kid)) : kid);
+  }
+  return el;
+}
+const clear = (el) => { while (el.firstChild) el.removeChild(el.firstChild); return el; };
+const svg = (markup) => { const t = document.createElement("template"); t.innerHTML = markup.trim(); return t.content.firstChild; };
+const short = (a) => (a ? a.slice(0, 6) + "…" + a.slice(-4) : "-");
+const same = (a, b) => !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
+const WEI = 10n ** 18n;
+function weiToGen(w) {
+  let x; try { x = BigInt(w); } catch (e) { return String(w); }
+  const f = (x % WEI).toString().padStart(18, "0").replace(/0+$/, "");
+  return f ? `${x / WEI}.${f}` : String(x / WEI);
+}
+function genToWei(s) {
+  const t = String(s).trim();
+  if (!/^\d+(\.\d{1,18})?$/.test(t)) return null;
+  const [a, b = ""] = t.split(".");
+  return BigInt(a) * WEI + BigInt(b.padEnd(18, "0"));
+}
+const fmt = (iso) => { try { return new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }); } catch (e) { return "-"; } };
+function ago(iso) {
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + " min ago";
+  if (s < 86400) return Math.floor(s / 3600) + " h ago";
+  return Math.floor(s / 86400) + " d ago";
+}
+const past = (iso) => !!iso && Date.now() > new Date(iso).getTime();
+const dur = (sec) => sec % 86400 === 0 ? sec / 86400 + (sec === 86400 ? " day" : " days") : sec % 3600 === 0 ? sec / 3600 + (sec === 3600 ? " hour" : " hours") : sec % 60 === 0 ? sec / 60 + " min" : sec + " s";
+function toast(text) {
+  const t = h("div", { class: "toast", text }); $("#toasts").appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/* ---------------------------------------------------------------- theme */
+function applyTheme(t) { document.documentElement.setAttribute("data-theme", t); try { localStorage.setItem("ip.theme", t); } catch (e) {} }
+(() => {
+  let t = null; try { t = localStorage.getItem("ip.theme"); } catch (e) {}
+  applyTheme(t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+})();
+$("#themeBtn").addEventListener("click", () => applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark"));
+
+/* ---------------------------------------------------------------- icons */
+const IC = {
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>',
+  list: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>',
+  jury: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+  arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+  payee: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="24" height="16" rx="3"/><path d="M4 14h24M9 20h5"/></svg>',
+  payer: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="16" cy="16" r="11"/><path d="M16 9v7l5 3"/></svg>',
+  juror: '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4l11 4v8c0 6-4.6 10.4-11 12C9.600 26.400 5 22 5 16V8z"/><path d="M11 16l4 4 6-7"/></svg>',
+};
+
+/* ---------------------------------------------------------------- wallet */
+let client = null, account = null, injected = false, walletLabel = "";
+const rpcUrl = () => chain?.rpcUrls?.default?.http?.[0];
+const hexChain = () => "0x" + Number(chain.id).toString(16);
+async function rpc(method, params) {
+  const r = await fetch(rpcUrl(), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  const j = await r.json(); if (j.error) throw new Error(j.error.message); return j.result;
+}
+async function balanceOf(addr) {
+  try {
+    const hex = injected && window.ethereum ? await window.ethereum.request({ method: "eth_getBalance", params: [addr, "latest"] }) : await rpc("eth_getBalance", [addr, "latest"]);
+    return BigInt(hex);
+  } catch (e) { return null; }
+}
+async function chainOk() {
+  if (!injected || !window.ethereum) return true;
+  const cur = await window.ethereum.request({ method: "eth_chainId" });
+  return String(cur).toLowerCase() === hexChain().toLowerCase();
+}
+async function switchChain() {
+  try { await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: hexChain() }] }); }
+  catch (e) {
+    await window.ethereum.request({ method: "wallet_addEthereumChain", params: [{ chainId: hexChain(), chainName: chain.name || "GenLayer Studio", nativeCurrency: chain.nativeCurrency || { name: "GEN", symbol: "GEN", decimals: 18 }, rpcUrls: chain.rpcUrls?.default?.http || [] }] });
+  }
+}
+function setWallet(label) {
+  walletLabel = label;
+  $("#walletTxt").textContent = label || "Connect";
+  $("#walletDot").classList.toggle("on", !!client);
+  route();
+}
+async function connectInjected(out) {
+  if (!sdk) return out("The wallet library could not be loaded. Check your connection and reload.", "bad");
+  if (!window.ethereum) return out("No browser wallet found here. Open this page inside your wallet app's browser, or use a private key or a test session.", "bad");
+  try {
+    const a = await window.ethereum.request({ method: "eth_requestAccounts" });
+    account = a[0]; injected = true; client = sdk.createClient({ chain, account });
+    try { if (!(await chainOk())) await switchChain(); } catch (e) {}
+    closeMenu(); setWallet(short(account));
+  } catch (e) { out(isReject(e) ? "You closed the wallet request. Nothing was connected." : "Connection failed: " + (e?.message || e), "bad"); }
+}
+function connectKey(pk, out) {
+  if (!sdk) return out("The wallet library could not be loaded. Reload the page.", "bad");
+  let k = pk.trim(); if (/^[0-9a-fA-F]{64}$/.test(k)) k = "0x" + k;
+  if (!/^0x[0-9a-fA-F]{64}$/.test(k)) return out("That is not a valid private key: expected 64 hex characters.", "bad");
+  try { const acct = sdk.createAccount(k); account = acct.address; injected = false; client = sdk.createClient({ chain, account: acct }); closeMenu(); setWallet(short(account)); }
+  catch (e) { out("Could not use this key: " + (e?.message || e), "bad"); }
+}
+function testSession(out) {
+  if (!sdk) return out("The wallet library could not be loaded. Reload the page.", "bad");
+  const g = sdk.createAccount(); account = g.address ?? g; injected = false; client = sdk.createClient({ chain, account: g });
+  closeMenu(); setWallet("Test " + short(account));
+}
+function disconnect() { client = null; account = null; closeMenu(); setWallet(""); }
+const isReject = (e) => e && (e.code === 4001 || e.code === "ACTION_REJECTED" || /reject|denied|cancel/i.test(String(e.message || e)));
+
+/* menu (wallet + account + contract) */
+function closeMenu() { clear($("#menuHost")); }
+async function openMenu() {
+  const host = clear($("#menuHost"));
+  if (host.firstChild) return;
+  const out = (text, kind) => { msg.className = "msg " + (kind || "info"); msg.textContent = text; msg.classList.remove("hide"); };
+  const msg = h("div", { class: "msg hide" });
+  const box = h("div", { class: "menu" });
+  box.appendChild(h("div", { class: "row between" }, h("h3", { text: client ? "Account" : "Connect a wallet" }), h("button", { class: "btn small", onclick: closeMenu, text: "Close" })));
+  if (!client) {
+    box.appendChild(h("button", { class: "btn primary", onclick: () => connectInjected(out), text: "Browser wallet" }));
+    const pk = h("input", { class: "inp", type: "password", placeholder: "Private key (64 hex characters)", autocomplete: "off" });
+    box.appendChild(h("div", { class: "stack", style: "gap:8px" }, pk, h("button", { class: "btn", onclick: () => connectKey(pk.value, out), text: "Use private key" })));
+    box.appendChild(h("button", { class: "btn", onclick: () => testSession(out), text: "Start a test session" }));
+    box.appendChild(h("p", { class: "hint", text: "A test session makes a throwaway key that only lives in this tab. It has no funds until you send GEN to it." }));
+  } else {
+    box.appendChild(h("div", null, h("div", { class: "mono", text: account }), h("div", { class: "hint", text: walletLabel })));
+    const pend = h("div", { class: "cost" }, h("span", { text: "Ready to withdraw" }), h("b", { text: "…" }));
+    const bal = h("div", { class: "cost" }, h("span", { text: "Wallet balance" }), h("b", { text: "…" }));
+    box.append(bal, pend);
+    balanceOf(account).then((b) => { bal.lastChild.textContent = b === null ? "unknown" : weiToGen(b) + " GEN"; });
+    let pw = 0n;
+    if (CONTRACT) read("get_pending_withdrawal", [account]).then((v) => { pw = BigInt(v || 0); pend.lastChild.textContent = weiToGen(pw) + " GEN"; wb.disabled = pw === 0n; }).catch(() => { pend.lastChild.textContent = "unknown"; });
+    const wb = h("button", { class: "btn primary", disabled: true, onclick: () => { closeMenu(); runTx({ title: "Withdraw", fn: "withdraw", args: [], value: 0n, rows: [["Pays out", weiToGen(pw) + " GEN"]], confirm: pw > 0n }); }, text: "Withdraw" });
+    box.appendChild(wb);
+    box.appendChild(h("button", { class: "btn", onclick: disconnect, text: "Disconnect" }));
+  }
+  box.appendChild(h("div", { class: "divider" }));
+  const ci = h("input", { class: "inp", placeholder: "Contract address 0x…", value: CONTRACT });
+  box.appendChild(h("label", { class: "f" }, "Contract", ci));
+  if (CONTRACT) box.appendChild(h("div", { class: "row wrapx" },
+    h("span", { class: "mono", text: short(CONTRACT) }),
+    h("button", { class: "btn small", onclick: () => { navigator.clipboard?.writeText(CONTRACT); toast("Address copied"); }, text: "Copy" }),
+    h("a", { class: "btn small", href: EXPLORER_URL + CONTRACT, target: "_blank", rel: "noopener", text: "Explorer" })));
+  box.appendChild(h("button", { class: "btn", text: "Use this contract", onclick: () => {
+    if (!/^0x[0-9a-fA-F]{40}$/.test(ci.value.trim())) return out("That is not a valid contract address.", "bad");
+    CONTRACT = ci.value.trim(); try { localStorage.setItem("ip.contract", CONTRACT); } catch (e) {} closeMenu(); route();
+  } }));
+  box.appendChild(msg);
+  host.appendChild(box);
+}
+$("#walletBtn").addEventListener("click", () => ($("#menuHost").firstChild ? closeMenu() : openMenu()));
+
+/* ---------------------------------------------------------------- contract io */
+async function read(fn, args = []) {
+  if (!CONTRACT) throw new Error("no contract");
+  if (!readClient) throw new Error("no sdk");
+  return readClient.readContract({ address: CONTRACT, functionName: fn, args });
+}
+async function readJson(fn, args = []) { const r = await read(fn, args); return typeof r === "string" ? JSON.parse(r) : r; }
+function unwrap(receipt) {
+  let v = receipt?.consensus_data?.leader_receipt?.[0]?.result?.payload?.readable;
+  if (v === undefined) return null;
+  for (let i = 0; i < 3 && typeof v === "string"; i++) {
+    const t = v.trim(); if (!(t.startsWith("{") || t.startsWith("[") || t.startsWith('"'))) break;
+    try { v = JSON.parse(v); } catch (e) { break; }
+  }
+  return v;
+}
+function refusalText(receipt) {
+  const lr = receipt?.consensus_data?.leader_receipt?.[0];
+  const raw = lr?.result?.payload?.readable ?? lr?.stderr ?? lr?.genvm_result?.stderr ?? "";
+  const s = typeof raw === "string" ? raw : JSON.stringify(raw);
+  const m = s.match(/UserError[^"\n]*?:\s*(.+)/) || s.match(/"message":\s*"([^"]+)"/);
+  return (m ? m[1] : s).slice(0, 300) || "the contract refused this call";
+}
+
+/* ---------------------------------------------------------------- tx dialog */
+const STAGES = ["Signature", "Submitted", "Accepted", "Finalized"];
+function runTx(o) {
+  /* o: {title, fn, args, value (BigInt), rows [[k,v]], confirm (bool), who, onDone, extra (Node)} */
+  const host = $("#modalHost"); clear(host);
+  const track = h("div", { class: "track" }, STAGES.map((s) => h("div", null, h("i"), s)));
+  const setStage = (n, bad) => [...track.children].forEach((el, i) => { el.className = bad && i === n ? "err" : i < n ? "done" : i === n ? "cur" : ""; });
+  const note = h("div", { class: "msg hide" });
+  const say = (t, k) => { note.className = "msg " + k; note.textContent = t; };
+  const go = h("button", { class: "btn primary", text: o.confirm ? "Confirm and send" : "Send" });
+  const close = h("button", { class: "btn", text: "Close", onclick: () => clear(host) });
+  const rows = h("div", null, (o.rows || []).map(([k, v]) => h("div", { class: "cost" }, h("span", { text: k }), h("b", { text: v }))));
+  const sheet = h("div", { class: "sheet", role: "dialog", "aria-modal": "true" },
+    h("h2", { text: o.title }), h("div", { style: "height:8px" }), rows, o.extra || null, track, note,
+    h("div", { class: "row", style: "justify-content:flex-end;margin-top:12px" }, close, go));
+  host.appendChild(h("div", { class: "scrim", onclick: (e) => { if (e.target.classList.contains("scrim") && !go.disabled) clear(host); } }, sheet));
+  setStage(-1);
+  go.addEventListener("click", async () => {
+    if (!client) { clear(host); openMenu(); return toast("Connect a wallet first"); }
+    if (!CONTRACT) { say("Set the contract address in the wallet menu first.", "warn"); return; }
+    go.disabled = true; close.disabled = true; say("", "info"); note.classList.add("hide"); setStage(0);
+    try {
+      if (!(await chainOk())) {
+        setStage(0, true);
+        const sw = h("button", { class: "btn small", text: "Switch network", onclick: async () => { try { await switchChain(); say("Network switched. Press the button again.", "ok"); } catch (e) { say("Could not switch: " + (e?.message || e), "bad"); } } });
+        say("Your wallet is on a different network than GenLayer Studio.", "warn"); note.appendChild(h("div", { style: "margin-top:8px" }, sw));
+        go.disabled = false; close.disabled = false; return;
+      }
+      if (o.value > 0n) {
+        const bal = await balanceOf(account);
+        if (bal !== null && bal < o.value) { setStage(0, true); say(`Not enough GEN. This needs ${weiToGen(o.value)} GEN but the wallet holds ${weiToGen(bal)} GEN.`, "warn"); go.disabled = false; close.disabled = false; return; }
+      }
+      let args = o.args;
+      if (o.prepare) { const r = o.prepare(); if (r.error) { setStage(0, true); say(r.error, "warn"); go.disabled = false; close.disabled = false; return; } args = r.args; }
+      say("Check your wallet for a confirmation request.", "info");
+      const hash = await client.writeContract({ address: CONTRACT, functionName: o.fn, args, value: o.value ?? 0n });
+      setStage(1); say("Sent " + short(hash) + ". Waiting for validators.", "info");
+      let receipt = null;
+      try { receipt = await client.waitForTransactionReceipt({ hash, status: "ACCEPTED", interval: 3000, retries: 80 }); setStage(2); } catch (e) { /* keep going */ }
+      receipt = await client.waitForTransactionReceipt({ hash, status: "FINALIZED", interval: 4000, retries: 60 }) || receipt;
+      setStage(4);
+      const failed = receipt?.consensus_data?.leader_receipt?.[0]?.execution_result === "ERROR";
+      if (failed) { setStage(3, true); say("The contract refused this call: " + refusalText(receipt), "bad"); go.disabled = false; close.disabled = false; return; }
+      const res = unwrap(receipt);
+      if (res && typeof res === "object" && res.refunded) { setStage(3, true); say("Not accepted: " + (res.reason || "invalid request") + ". Your GEN was credited back; withdraw it from the wallet menu.", "warn"); go.disabled = false; close.disabled = false; return; }
+      say("Done. Transaction " + short(hash), "ok"); toast(o.title + " done");
+      close.disabled = false; go.classList.add("hide"); o.onDone?.(res); route();
+    } catch (e) {
+      setStage(0, true);
+      if (isReject(e)) say("You rejected the request in your wallet. Nothing was sent.", "warn");
+      else say("Error: " + String(e?.shortMessage || e?.message || e).slice(0, 300), "bad");
+      go.disabled = false; close.disabled = false;
+    }
+  });
+}
+
+/* ---------------------------------------------------------------- status helpers */
+const RULING = { PAID_ON_TIME: ["Paid on time", "ok"], PAID_IN_CURE: ["Paid in cure", "info"], NOT_PROVEN: ["Not proven", "bad"], VOID: ["Void", ""] };
+const OUTCOME = { FULFILLED: ["Fulfilled", "ok"], CURED: ["Cured", "info"], GRADUATED: ["Part paid", "warn"], DEFAULTED: ["Defaulted", "bad"] };
+function agTone(a) {
+  if (a.status === "created") return ["Waiting for payer", "info"];
+  if (a.status === "cancelled") return ["Cancelled", ""];
+  if (a.status === "settled") { const o = OUTCOME[a.outcome || a.settlement?.outcome] || ["Settled", ""]; return o; }
+  if (a.breach && (a.breach_contested || a.breach.contested)) return ["Default contested", "warn"];
+  if (a.breach) return ["Default declared", "bad"];
+  return ["Active", "ok"];
+}
+const chip = (text, tone) => h("span", { class: "chip " + (tone || ""), text });
+
+/* ---------------------------------------------------------------- routing */
+const TABS = [["home", "Home", IC.home], ["agreements", "Agreements", IC.list], ["new", "New", IC.plus], ["jury", "Jury", IC.jury]];
+function renderNav(active) {
+  for (const id of ["#side", "#tabbar"]) {
+    const el = clear($(id));
+    for (const [k, label, icon] of TABS) el.appendChild(h("a", { href: "#/" + k, class: k === active ? "on" : "", "aria-current": k === active ? "page" : null }, svg(icon), label));
+  }
+}
+let routeToken = 0;
+function route() {
+  const hash = location.hash.replace(/^#\/?/, "") || "home";
+  const [page, arg] = hash.split("/");
+  const main = clear($("#main")); const token = ++routeToken;
+  window.scrollTo(0, 0);
+  const tab = page === "a" ? "agreements" : page;
+  renderNav(TABS.some((t) => t[0] === tab) ? tab : "home");
+  if (!CONTRACT && page !== "new") { main.appendChild(noContract()); return; }
+  const done = (p) => p.catch((e) => { if (token === routeToken) clear(main).appendChild(errorBox(e)); });
+  if (page === "agreements") done(pageList(main, token));
+  else if (page === "a") done(pageDetail(main, token, decodeURIComponent(arg || "")));
+  else if (page === "new") pageNew(main);
+  else if (page === "jury") done(pageJury(main, token));
+  else done(pageHome(main, token));
+}
+window.addEventListener("hashchange", route);
+function noContract() {
+  return h("div", { class: "card empty" }, h("h2", { text: "No contract set" }), h("p", { text: "Add the deployed InstallPact address in the wallet menu, or open this page with ?contract=0x…" }),
+    h("button", { class: "btn primary", text: "Set contract", onclick: openMenu }));
+}
+function errorBox(e) {
+  console.error("load failed", e);
+  return h("div", { class: "card empty" }, h("p", { text: "Could not load data from the network. Check the contract address and your connection." }), h("button", { class: "btn", text: "Try again", onclick: route }));
+}
+
+/* ---------------------------------------------------------------- home */
+const HERO_ART = `<svg class="art" viewBox="0 0 320 220" fill="none" aria-hidden="true">
+<line x1="20" y1="190" x2="300" y2="190" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/>
+<g class="bar"><rect x="30" y="130" width="48" height="60" rx="8" fill="var(--sig)" opacity=".35"/><path d="M44 120l8 8 14-16" stroke="var(--ok)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g class="bar"><rect x="98" y="100" width="48" height="90" rx="8" fill="var(--sig)" opacity=".55"/><path d="M112 90l8 8 14-16" stroke="var(--ok)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g class="bar"><rect x="166" y="70" width="48" height="120" rx="8" fill="var(--sig)" opacity=".8"/><path d="M180 60l8 8 14-16" stroke="var(--ok)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g class="bar"><rect x="234" y="40" width="48" height="150" rx="8" fill="none" stroke="var(--sig)" stroke-width="2" stroke-dasharray="6 6"/><text x="258" y="120" text-anchor="middle" fill="var(--sig)" font-size="22" font-weight="600">4</text></g>
+</svg>`;
+function statTile(n, l, sub, tone) {
+  return h("div", { class: "card stat" }, h("div", { class: "n", text: n }), h("div", { class: "l", text: l }), h("div", { class: "s " + tone, text: sub }));
+}
+const KIND = { created: ["C", "created an agreement"], accepted: ["A", "accepted an agreement"], proof: ["P", "submitted proof"], ruled: ["R", "ruling issued"], final: ["F", "installment finalized"], appeal: ["!", "ruling appealed"], jury: ["J", "jury drawn"], default: ["D", "default declared"], reversed: ["↺", "default reversed"], settled: ["S", "agreement settled"], cancelled: ["x", "agreement cancelled"], juror: ["+", "juror staked"] };
+async function pageHome(main, token) {
+  const draft = { count: 3, interval: 3600, stake: 30 };
+  const stats = readJson("get_stats"), act = readJson("get_activity", [0, 8]), acct = readJson("get_accounting"), list = readJson("list_agreements", [0, 4]);
+  const hero = h("section", { class: "hero" },
+    h("div", null,
+      h("span", { class: "pill" }, h("span", { class: "dot on" }), "Live on GenLayer Studio"),
+      h("div", { style: "height:12px" }),
+      h("h1", { text: "Installments you can prove, stakes that settle fairly" }),
+      h("p", { class: "lede", text: "Fix the schedule up front. Each payment is checked from explorer data, and the stakes split by what was actually paid." }),
+      h("div", { class: "row wrapx" }, h("a", { class: "btn primary", href: "#/new", text: "Start an agreement" }), h("a", { class: "btn", href: "#/agreements", text: "Browse agreements" }))),
+    svg(HERO_ART));
+  main.appendChild(h("div", { class: "stack" }, hero));
+  const stack = main.firstChild;
+  const [s, a, ac, l] = await Promise.all([stats, act, acct, list]);
+  if (token !== routeToken) return;
+  stack.appendChild(h("div", { class: "stats" },
+    statTile(String(s.agreements), "Agreements", `${s.active} active`, "info"),
+    statTile(String(s.proven), "Installments proven", `${s.on_time} on time · ${s.cured} cured`, "ok"),
+    statTile(weiToGen(s.escrow), "GEN in escrow", "held in stakes", "muted"),
+    statTile(String(s.settled), "Settled", `${s.cancelled} cancelled`, s.settled ? "ok" : "muted")));
+  const feed = h("div", { class: "feed" });
+  if (!a.length) feed.appendChild(h("div", { class: "empty" }, "No activity yet.", h("a", { class: "btn primary", href: "#/new", text: "Create the first agreement" })));
+  for (const e of a) {
+    const [k, text] = KIND[e.k] || ["·", e.k];
+    const target = e.a ? h("a", { href: "#/a/" + encodeURIComponent(e.a), text: `${e.a}${e.i >= 0 ? " #" + (e.i + 1) : ""}` }) : null;
+    feed.appendChild(h("div", { class: "it" }, h("div", { class: "k", text: k }), h("div", { class: "t" }, h("div", null, short(e.w), " ", text, " ", target), e.x ? h("div", { class: "hint", text: e.x }) : null), h("div", { class: "when", text: ago(e.t) })));
+  }
+  const bal = h("div", { class: "balanced" }, chip(ac.balanced ? "Balanced" : "Check ledger", ac.balanced ? "ok" : "bad"), `Contract holds ${weiToGen(ac.balance)} GEN = payouts ${weiToGen(ac.pending)} + stakes ${weiToGen(ac.escrow)} + jurors ${weiToGen(ac.jurors)} + bonds ${weiToGen(ac.bonds)}`);
+  stack.appendChild(h("div", null, h("div", { class: "section-title" }, h("h2", { text: "Live contract activity" })), h("div", { class: "card" }, feed, bal)));
+
+  const roles = [["payee", "Get paid in parts", "Stake, fix the schedule, receive installments", "#/new", IC.payee], ["payer", "Pay in parts", "Match the stake and prove each payment", "#/agreements", IC.payer], ["juror", "Judge disputes", "Stake GEN and vote on appealed rulings", "#/jury", IC.juror]];
+  stack.appendChild(h("div", null, h("div", { class: "section-title" }, h("h2", { text: "Pick your role" })), h("div", { class: "grid3" },
+    roles.map(([, t, d, href, icon]) => h("a", { class: "role", href }, h("div", { class: "tile" }, svg(icon)), h("div", { class: "tx" }, h("b", { text: t }), h("span", { text: d })), svg(IC.arrow))))));
+
+  const sentence = h("div", { class: "card" }, h("h3", { text: "Set up an agreement" }), h("div", { style: "height:8px" }));
+  const sent = h("div", { class: "sentence" });
+  const pick = (key, vals, labelf) => h("span", { class: "opts", style: "display:inline-flex;vertical-align:middle" }, vals.map((v) => {
+    const b = h("button", { class: "opt", "aria-pressed": String(draft[key] === v), text: labelf(v), onclick: () => { draft[key] = v; [...b.parentNode.children].forEach((x) => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", "true"); } });
+    return b;
+  }));
+  sent.append("Payer pays ", pick("count", [2, 3, 4, 6, 12], (v) => v + " installments"), " every ", pick("interval", [300, 3600, 86400, 604800], dur), ", payee stakes ", pick("stake", [10, 30, 60], (v) => v + " GEN"), ". ");
+  sentence.appendChild(sent);
+  sentence.appendChild(h("div", { class: "row between wrapx", style: "margin-top:8px" },
+    h("span", { class: "hint", text: "Test network GEN only. You can change everything on the next screen." }),
+    h("button", { class: "btn primary", text: "Continue", onclick: () => { window.__draft = { ...draft }; location.hash = "#/new"; } })));
+  stack.appendChild(sentence);
+
+  stack.appendChild(h("details", { class: "card how" }, h("summary", { text: "How it works" }), h("div", { class: "how-grid" },
+    [["Fix the schedule", "The payee stakes GEN and records addresses, token, amount, due times and grace."], ["Payer matches", "The payer deposits the same stake and starts paying off-chain on Base."], ["Prove each payment", "Explorer JSON is read in code, with integer math. One transaction settles one installment, ever."], ["Settle by progress", "k of N proven installments split the stakes proportionally. A paid cure keeps the schedule alive."]]
+      .map(([t, d], i) => h("div", null, h("div", { class: "n", text: String(i + 1) }), h("b", { text: t }), h("p", { class: "sec small", text: d }))))));
+
+  const latest = h("div", { class: "grid2" });
+  if (!l.length) latest.appendChild(h("div", { class: "card empty" }, "No agreements yet."));
+  l.forEach((x) => latest.appendChild(agCard(x)));
+  stack.appendChild(h("div", null, h("div", { class: "section-title" }, h("h2", { text: "Latest agreements" }), h("a", { href: "#/agreements", text: "See all" })), latest));
+}
+
+/* ---------------------------------------------------------------- list */
+function progressBar(x) {
+  const bar = h("div", { class: "progress" });
+  for (let i = 0; i < x.installment_count; i++) bar.appendChild(h("i", { class: i < x.proven ? "ok" : "" }));
+  return bar;
+}
+function agCard(x) {
+  const [label, tone] = agTone(x);
+  return h("a", { class: "item " + tone, href: "#/a/" + encodeURIComponent(x.agreement_id) },
+    h("div", { class: "row between" }, chip(label, tone), h("span", { class: "hint", text: ago(x.created_at) })),
+    h("div", { class: "amt", text: `${x.installment_count} × ${x.amount}` }),
+    h("div", { class: "ttl", text: x.terms }), progressBar(x),
+    h("div", { class: "hint", text: [`${x.proven} of ${x.installment_count} proven`, `stake ${weiToGen(x.stake_amount)} GEN`, x.next_due && x.status === "active" ? "next due " + fmt(x.next_due) : null].filter(Boolean).join(" · ") }));
+}
+async function pageList(main, token) {
+  main.appendChild(h("div", { class: "section-title" }, h("h1", { text: "Agreements" }), h("a", { class: "btn primary small", href: "#/new", text: "New" })));
+  const body = h("div", null, h("div", { class: "empty" }, h("span", { class: "spin" }))); main.appendChild(body);
+  const rows = await readJson("list_agreements", [0, 30]);
+  if (token !== routeToken) return;
+  clear(body);
+  if (!rows.length) return body.appendChild(h("div", { class: "card empty" }, "No agreements yet.", h("a", { class: "btn primary", href: "#/new", text: "Create the first agreement" })));
+  const mine = (x) => account && (same(x.payee, account) || same(x.payer, account));
+  const cards = h("div", { class: "grid2 only-mob" }, rows.map(agCard));
+  const tbl = h("table", { class: "tbl" }, h("thead", null, h("tr", null, ["Agreement", "Status", "Progress", "Stake", "Next due"].map((t) => h("th", { text: t })))),
+    h("tbody", null, rows.map((x) => { const [l, t] = agTone(x); return h("tr", { class: "link", onclick: () => (location.hash = "#/a/" + encodeURIComponent(x.agreement_id)) },
+      h("td", null, h("b", { text: `${x.installment_count} × ${x.amount}` }), h("div", { class: "hint", text: x.terms.slice(0, 70) + (mine(x) ? " · yours" : "") })),
+      h("td", null, chip(l, t)), h("td", { text: `${x.proven} / ${x.installment_count}` }), h("td", { text: weiToGen(x.stake_amount) + " GEN" }), h("td", { text: x.next_due && x.status === "active" ? fmt(x.next_due) : "-" })); })));
+  body.append(cards, h("div", { class: "card only-desk", style: "padding:0;overflow:auto" }, tbl));
+}
+
+/* ---------------------------------------------------------------- detail */
+async function pageDetail(main, token, id) {
+  const [ag, sched] = await Promise.all([readJson("get_agreement", [id]), readJson("get_schedule", [id])]);
+  if (token !== routeToken) return;
+  const isPayee = same(account, ag.payee), isPayer = same(account, ag.payer);
+  const [label, tone] = agTone({ ...ag, outcome: ag.settlement?.outcome });
+  const stake = BigInt(ag.stake_amount);
+  const head = h("div", { class: "card" },
+    h("div", { class: "row between wrapx" }, h("a", { href: "#/agreements", text: "← All agreements" }), chip(label, tone)),
+    h("div", { style: "height:8px" }),
+    h("h1", { text: `${ag.installment_count} × ${ag.amount}` }), h("p", { class: "sec", text: ag.terms }), h("div", { style: "height:12px" }),
+    h("dl", { class: "kv" },
+      h("dt", { text: "Payee" }), h("dd", { class: "mono", text: ag.payee + (isPayee ? " (you)" : "") }),
+      h("dt", { text: "Payer" }), h("dd", { class: "mono", text: ag.payer + (isPayer ? " (you)" : "") }),
+      h("dt", { text: "Pays from" }), h("dd", { class: "mono", text: ag.payer_address }),
+      h("dt", { text: "Pays to" }), h("dd", { class: "mono", text: ag.receiving_address }),
+      h("dt", { text: "Token" }), h("dd", { class: "mono", text: ag.token_contract || "native coin" }),
+      h("dt", { text: "Stake each" }), h("dd", { text: weiToGen(stake) + " GEN" }),
+      h("dt", { text: "Grace" }), h("dd", { text: `${dur(ag.grace_seconds)} · cure penalty ${ag.cure_penalty_bps / 100}%` }),
+      h("dt", { text: "Evidence" }), h("dd", { text: ag.allowed_evidence_domains.join(", ") + (ag.require_structured_proof ? " · structured proof only" : "") })));
+  const acts = h("div", { class: "acts" });
+  if (ag.status === "created") {
+    if (isPayer) acts.appendChild(h("button", { class: "btn primary", text: "Accept and match stake", onclick: () => runTx({ title: "Accept agreement", fn: "accept_agreement", args: [id], value: stake, confirm: true, rows: [["Wallet", short(account)], ["Sends", weiToGen(stake) + " GEN"], ["Locked until", "the agreement settles"]] }) }));
+    if (isPayee) acts.appendChild(h("button", { class: "btn danger", text: "Cancel and refund", onclick: () => runTx({ title: "Cancel agreement", fn: "cancel_agreement", args: [id], value: 0n, confirm: true, rows: [["Refunds", weiToGen(stake) + " GEN"]] }) }));
+    if (past(ag.first_due)) acts.appendChild(h("button", { class: "btn", text: "Close (never accepted)", onclick: () => runTx({ title: "Close agreement", fn: "expire_unaccepted", args: [id], value: 0n, rows: [["Refunds payee", weiToGen(stake) + " GEN"]] }) }));
+  }
+  if (ag.status === "active") {
+    const all = sched.every((i) => i.final);
+    const readyToSettle = past(sched[sched.length - 1].proof_deadline) || all || ag.breach;
+    if (readyToSettle) acts.appendChild(h("button", { class: "btn primary", text: "Settle agreement", onclick: () => runTx({ title: "Settle agreement", fn: "settle_agreement", args: [id], value: 0n, confirm: true, rows: [["Effect", "Splits both stakes by proven installments"]] }) }));
+  }
+  const sections = [head];
+  if (acts.children.length) sections.push(acts);
+  if (ag.settlement) {
+    const s = ag.settlement;
+    sections.push(h("div", { class: "card" }, h("h2", { text: "Settlement" }), h("div", { style: "height:8px" }),
+      h("div", { class: "cost" }, h("span", { text: "Outcome" }), chip((OUTCOME[s.outcome] || [s.outcome])[0], (OUTCOME[s.outcome] || [])[1])),
+      h("div", { class: "cost" }, h("span", { text: "Payee receives" }), h("b", { text: weiToGen(s.to_payee) + " GEN" })),
+      h("div", { class: "cost" }, h("span", { text: "Payer receives" }), h("b", { text: weiToGen(s.to_payer) + " GEN" })),
+      h("div", { class: "cost" }, h("span", { text: "Installments" }), h("b", { text: `${s.paid_on_time} on time · ${s.paid_in_cure} cured · ${s.unproven} unproven · ${s.void} void` }))));
+  }
+  sections.push(h("h2", { text: "Schedule" }));
+  const list = h("div", { class: "stack", style: "gap:12px" });
+  for (const i of sched) list.appendChild(instCard(ag, i, { isPayee, isPayer }));
+  sections.push(list);
+  main.appendChild(h("div", { class: "stack" }, sections));
+}
+function instCard(ag, i, who) {
+  const id = ag.agreement_id;
+  const r = RULING[i.ruling];
+  const state = r ? [r[0], r[1]] : i.status === "submitted" ? ["Proof submitted", "info"] : past(i.proof_deadline) ? ["No proof", "bad"] : past(i.due) ? ["Overdue, in grace", "warn"] : ["Upcoming", ""];
+  const el = h("div", { class: "inst" },
+    h("div", { class: "hd" }, h("div", { class: "num", text: String(i.index + 1) }), h("b", { text: `Installment ${i.index + 1}` }), chip(state[0], state[1]),
+      i.status === "final" ? chip("Final", "") : i.status === "ruled" ? chip("Appeal open until " + fmt(i.appeal_deadline), "info") : null,
+      i.status === "appeal_filed" || i.status === "appealed" ? chip("Under appeal", "warn") : null,
+      ag.breach && ag.breach.installment === i.index ? chip(ag.breach.contested ? "Default contested" : "Default declared", ag.breach.contested ? "warn" : "bad") : null),
+    h("div", { class: "times" }, h("span", { text: "Due " + fmt(i.due) }), h("span", { text: "Cure until " + fmt(i.cure_end) }), h("span", { text: "Proof by " + fmt(i.proof_deadline) })),
+    i.tx_hash ? h("div", { class: "mono sec", text: "tx " + i.tx_hash }) : null,
+    i.reasoning ? h("div", { class: "hint", text: i.reasoning.slice(0, 220) }) : null);
+  const acts = h("div", { class: "acts" });
+  const active = ag.status === "active";
+  const row = (title, fn, args, value, rows, extra, confirm) => h("button", { class: "btn small" + (extra === "primary" ? " primary" : ""), text: title, onclick: () => runTx({ title, fn, args, value, rows, confirm: !!confirm }) });
+  if (active) {
+    const canProve = who.isPayer && !past(i.proof_deadline) && i.attempts < 3 && (i.status === "pending" || i.status === "submitted" || (i.status === "ruled" && i.ruling === "NOT_PROVEN" && !past(i.appeal_deadline)));
+    if (canProve) acts.appendChild(h("button", { class: "btn small primary", text: i.status === "pending" ? "Submit proof" : "Replace proof", onclick: () => proofDialog(ag, i) }));
+    if (i.status === "submitted") acts.appendChild(row("Verify proof", "verify_installment", [id, i.index], 0n, [["Reads", "explorer pages submitted as proof"]]));
+    if (who.isPayee && !ag.breach && past(i.cure_end) && ((i.status === "pending" && past(i.proof_deadline)) || (["ruled", "final"].includes(i.status) && i.ruling === "NOT_PROVEN")))
+      acts.appendChild(h("button", { class: "btn small danger", text: "Declare default", onclick: () => runTx({ title: "Declare default", fn: "declare_default", args: [id, i.index], value: 0n, confirm: true, rows: [["Installment", String(i.index + 1)], ["Risk", "30% of your stake goes to the payer if this installment ends up proven paid"]] }) }));
+    if (i.status === "ruled" && (who.isPayee || who.isPayer) && !past(i.appeal_deadline)) {
+      const bond = bondFor(ag);
+      acts.appendChild(h("button", { class: "btn small", text: "Appeal", onclick: () => runTx({ title: "Appeal ruling", fn: "appeal", args: [id, i.index], value: bond, confirm: true, rows: [["Bond", weiToGen(bond) + " GEN"], ["Needs", "at least 5 staked jurors"]] }) }));
+    }
+    if (i.status === "ruled" && past(i.appeal_deadline)) acts.appendChild(row("Finalize", "finalize_installment", [id, i.index], 0n, [["Locks", "the ruling for this installment"]]));
+    const win = Number(ag.window_seconds) * 1000;
+    const after = (iso, n) => !!iso && Date.now() > new Date(iso).getTime() + n * win;
+    if (i.status === "submitted" && after(i.cure_end, 3)) acts.appendChild(row("Close stuck proof", "expire_unverified", [id, i.index], 0n, [["Effect", "a proof that never verified counts as not proven"]], null, true));
+    if (i.status === "appeal_filed" && past(i.appeal_deadline)) acts.appendChild(row("Draw jury", "draw_jury", [id, i.index], 0n, []));
+    if (i.status === "appealed" && i.jury && past(i.jury.reveal_deadline)) acts.appendChild(row("Finalize jury", "finalize_jury", [id, i.index], 0n, [], "primary"));
+    const stuckBase = i.status === "appeal_filed" ? i.appeal_deadline : i.status === "appealed" && i.jury ? i.jury.reveal_deadline : null;
+    if (stuckBase && after(stuckBase, 3)) acts.appendChild(row("Recover stuck appeal", "expire_stuck_appeal", [id, i.index], 0n, [["Effect", "the first ruling stands and the bond is refunded"]], null, true));
+  }
+  if (i.jury) el.appendChild(h("div", { class: "hint", text: `Jury of ${i.jury.selected_jurors.length}: ${i.jury.commits.length} committed, ${i.jury.reveals} revealed` + (i.jury.provisional_ruling ? " · majority " + i.jury.provisional_ruling : "") }));
+  if (acts.children.length) el.appendChild(acts);
+  return el;
+}
+function bondFor(ag) {
+  const share = BigInt(ag.stake_amount) / BigInt(ag.installment_count);
+  let b = share * 2000n / 10000n;
+  const min = 10n ** 15n; if (b < min) b = min; return b;
+}
+function proofDialog(ag, i) {
+  const id = ag.agreement_id;
+  const txPath = /^https:\/\/[a-z0-9.-]+\/api\/v2\/transactions\/0x[0-9a-fA-F]{64}$/;
+  const u1 = h("input", { class: "inp", placeholder: "https://base-sepolia.blockscout.com/api/v2/transactions/0x…" });
+  const u2 = h("input", { class: "inp", placeholder: "Second source (optional, other domain)" });
+  const extra = h("div", { class: "stack", style: "gap:8px;margin-top:12px" }, h("label", { class: "f" }, "Explorer API link of the payment", u1), h("label", { class: "f" }, "Second source", u2),
+    h("p", { class: "hint", text: "Use the explorer's transaction API link, for example https://" + ag.allowed_evidence_domains[0] + "/api/v2/transactions/0x… . Text pages never prove a payment. One transaction can prove only one installment. The transaction needs at least 5 confirmations." }));
+  runTx({ title: `Submit proof for installment ${i.index + 1}`, fn: "submit_proof", args: [], value: 0n, rows: [["Window", `up to ${fmt(i.proof_deadline)}`]], extra, confirm: false,
+    prepare: () => {
+      const urls = [u1.value.trim(), u2.value.trim()].filter(Boolean);
+      if (!urls.length || urls.some((u) => !/^https:\/\//.test(u))) return { error: "Enter at least one https link." };
+      if (urls.some((u) => /[?#%\\\s]/.test(u))) return { error: "Links must not contain a query, fragment, escapes or spaces." };
+      if (ag.require_structured_proof && urls.some((u) => !txPath.test(u))) return { error: "This agreement only accepts explorer transaction API links: https://HOST/api/v2/transactions/0x…" };
+      const hosts = urls.map((u) => new URL(u).hostname.toLowerCase());
+      if (hosts.some((h) => !ag.allowed_evidence_domains.includes(h))) return { error: "Use one of these explorer hosts: " + ag.allowed_evidence_domains.join(", ") };
+      return { args: [id, i.index, urls] };
+    } });
+}
+
+/* ---------------------------------------------------------------- new */
+const CHIPS = {
+  first: [[300, "in 5 min"], [900, "in 15 min"], [3600, "in 1 hour"], [86400, "in 1 day"], [604800, "in 7 days"]],
+  interval: [[300, "5 min"], [900, "15 min"], [3600, "1 hour"], [86400, "1 day"], [604800, "7 days"], [2592000, "30 days"]],
+  grace: [[60, "1 min"], [300, "5 min"], [900, "15 min"], [3600, "1 hour"], [86400, "1 day"]],
+  window: [[120, "2 min"], [300, "5 min"], [900, "15 min"], [3600, "1 hour"], [86400, "1 day"]],
+  count: [[2, "2"], [3, "3"], [4, "4"], [6, "6"], [12, "12"]],
+  penalty: [[0, "0%"], [500, "5%"], [1000, "10%"], [2500, "25%"], [5000, "50%"]],
+  domains: [["base-sepolia.blockscout.com", "Base Sepolia"], ["base.blockscout.com", "Base"], ["eth-sepolia.blockscout.com", "Ethereum Sepolia"], ["eth.blockscout.com", "Ethereum"]],
+  sources: [[1, "1 source"], [2, "2 sources"]],
+  proof: [[true, "Transaction records only"], [false, "Also record text pages (advisory)"]],
+};
+function pageNew(main) {
+  const d = Object.assign({ count: 3, interval: 3600, stake: 30, first: 900, grace: 300, window: 300, penalty: 1000, domains: "base-sepolia.blockscout.com", sources: 1, proof: true }, window.__draft || {});
+  const f = { payer: h("input", { class: "inp", placeholder: "0x… GenLayer address of the payer" }), terms: h("textarea", { class: "inp", placeholder: "What the installments pay for", maxlength: "500" }),
+    recv: h("input", { class: "inp", placeholder: "0x… address that receives the payments" }), payerEvm: h("input", { class: "inp", placeholder: "0x… address the payer pays from" }),
+    token: h("input", { class: "inp", placeholder: "Token contract 0x… (empty = native coin)" }), amount: h("input", { class: "inp", placeholder: "e.g. 100 USDC" }),
+    stake: h("input", { class: "inp", inputmode: "numeric", value: String(d.stake) }) };
+  const group = (key, label, hint) => {
+    const wrap = h("div", { class: "opts" });
+    CHIPS[key].forEach(([v, t]) => { const b = h("button", { type: "button", class: "opt", "aria-pressed": String(d[key] === v), text: t, onclick: () => { d[key] = v; [...wrap.children].forEach((x) => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", "true"); update(); } }); wrap.appendChild(b); });
+    return h("div", { class: "f", style: "display:flex;flex-direction:column;gap:6px" }, h("span", { class: "sec small", style: "font-weight:500", text: label }), wrap, hint ? h("span", { class: "hint", text: hint }) : null);
+  };
+  const costs = h("div");
+  const out = h("div", { class: "msg hide" });
+  function update() {
+    const s = Number(f.stake.value || 0);
+    clear(costs).append(
+      h("div", { class: "cost" }, h("span", { text: "You stake now" }), h("b", { text: (Number.isFinite(s) ? s : 0) + " GEN" })),
+      h("div", { class: "cost" }, h("span", { text: "Each installment share" }), h("b", { text: s && d.count ? (s / d.count).toFixed(3).replace(/\.?0+$/, "") + " GEN" : "-" })),
+      h("div", { class: "cost" }, h("span", { text: "Appeal bond per installment" }), h("b", { text: s && d.count ? (s / d.count * 0.2).toFixed(3).replace(/\.?0+$/, "") + " GEN" : "-" })),
+      h("div", { class: "cost" }, h("span", { text: "Schedule" }), h("b", { text: `${d.count} payments, ${dur(d.interval)} apart` })));
+  }
+  f.stake.addEventListener("input", update);
+  const form = h("div", { class: "stack" },
+    h("div", null, h("h1", { text: "New agreement" }), h("p", { class: "sec", text: "You are the payee. Fix the schedule once; it cannot be changed later." })),
+    h("div", { class: "card stack" },
+      h("h3", { text: "Parties" }), h("label", { class: "f" }, "Payer (GenLayer address)", f.payer), h("label", { class: "f" }, "Terms", f.terms),
+      h("label", { class: "f" }, "Receiving address (where payments land)", f.recv), h("label", { class: "f" }, "Payer's paying address", f.payerEvm)),
+    h("div", { class: "card stack" }, h("h3", { text: "Payment" }), h("label", { class: "f" }, "Token contract", f.token), h("label", { class: "f" }, "Amount per installment (at least)", f.amount),
+      group("count", "Number of installments"), group("first", "First due", "Counted from when this transaction lands"), group("interval", "Time between installments"), group("grace", "Cure period after each due time"), group("penalty", "Cure penalty (share of that installment's stake)")),
+    h("div", { class: "card stack" }, h("h3", { text: "Evidence" }), group("domains", "Chain and explorer (exact host)", "Payments are only accepted from this explorer, so a transaction on another chain cannot count"), group("sources", "Independent sources per proof"), group("proof", "Proof type"), group("window", "Proof, appeal and jury windows")),
+    h("div", { class: "card stack" }, h("h3", { text: "Stake" }), h("label", { class: "f" }, "Stake in GEN (whole number)", f.stake), costs, out,
+      h("button", { class: "btn primary", text: "Review and create", onclick: submit })));
+  update(); main.appendChild(form);
+  function bad(t) { out.className = "msg bad"; out.textContent = t; }
+  function submit() {
+    const addr = /^0x[0-9a-fA-F]{40}$/;
+    const stakeWei = genToWei(f.stake.value);
+    if (!addr.test(f.payer.value.trim())) return bad("Payer must be a 0x address.");
+    if (!f.terms.value.trim()) return bad("Write the terms in one or two sentences.");
+    if (!addr.test(f.recv.value.trim()) || !addr.test(f.payerEvm.value.trim())) return bad("Receiving and paying addresses must be 0x addresses.");
+    if (f.token.value.trim() && !addr.test(f.token.value.trim())) return bad("Token contract must be a 0x address or empty.");
+    if (!/\d/.test(f.amount.value)) return bad("Enter the amount, for example 100 USDC.");
+    if (stakeWei === null || stakeWei < 10n ** 15n) return bad("Enter a stake of at least 0.001 GEN.");
+    if (stakeWei % WEI !== 0n) return bad("Use a whole number of GEN so the payer can match it in Studio.");
+    const firstIso = new Date(Date.now() + d.first * 1000).toISOString().replace(/\.\d+Z$/, "Z");
+    const args = [f.payer.value.trim(), f.terms.value.trim(), f.recv.value.trim(), f.payerEvm.value.trim(), f.amount.value.trim(), d.count, firstIso, d.interval, d.grace, d.window, d.domains, f.token.value.trim(), d.penalty, d.sources, d.proof];
+    runTx({ title: "Create agreement", fn: "create_agreement", args, value: stakeWei, confirm: true, rows: [["Wallet", account ? short(account) : "not connected"], ["Sends", weiToGen(stakeWei) + " GEN"], ["Installments", `${d.count} × ${f.amount.value.trim()}`], ["First due", fmt(firstIso)], ["Interval", dur(d.interval)]], onDone: (res) => { if (res && res.agreement_id) setTimeout(() => (location.hash = "#/a/" + res.agreement_id), 600); } });
+  }
+}
+
+/* ---------------------------------------------------------------- jury */
+async function pageJury(main, token) {
+  const cfg = await readJson("get_config");
+  const stack = h("div", { class: "stack" }, h("div", null, h("h1", { text: "Jury" }), h("p", { class: "sec", text: `Stake GEN to be drawn onto juries of ${cfg.jury_size}. Majorities only count when validators re-derive the same ruling from the frozen evidence.` })));
+  main.appendChild(stack);
+  if (!client) { stack.appendChild(h("div", { class: "card empty" }, "Connect a wallet to stake and vote.", h("button", { class: "btn primary", text: "Connect wallet", onclick: openMenu }))); return; }
+  const [jr, cases] = await Promise.all([readJson("get_juror", [account]), readJson("get_cases_for_juror", [account])]);
+  if (token !== routeToken) return;
+  const amt = h("input", { class: "inp", inputmode: "numeric", value: "1", "aria-label": "GEN to stake" });
+  stack.appendChild(h("div", { class: "card stack" }, h("h3", { text: "Your stake" }),
+    h("div", { class: "cost" }, h("span", { text: "Staked" }), h("b", { text: weiToGen(jr.stake) + " GEN" })),
+    h("div", { class: "cost" }, h("span", { text: "Reputation" }), h("b", { text: String(jr.reputation || 0) })),
+    h("div", { class: "row wrapx" }, h("label", { class: "f", style: "flex:1;min-width:120px" }, "GEN", amt),
+      h("button", { class: "btn primary", text: "Stake", onclick: () => { const w = genToWei(amt.value); if (!w || w % WEI !== 0n) return toast("Use a whole number of GEN"); runTx({ title: "Stake as juror", fn: "register_juror", args: [], value: w, confirm: true, rows: [["Wallet", short(account)], ["Sends", weiToGen(w) + " GEN"]] }); } }),
+      h("button", { class: "btn", text: "Unstake", onclick: () => { const w = genToWei(amt.value); if (!w) return toast("Enter an amount"); runTx({ title: "Unstake", fn: "unstake_juror", args: [w.toString()], value: 0n, rows: [["Credits", weiToGen(w) + " GEN"]] }); } })),
+    h("p", { class: "hint", text: "Only stake placed before an agreement was accepted counts for its juries. Stake is locked while you are in a pool or on a case." })));
+  stack.appendChild(h("h2", { text: "Your open cases" }));
+  if (!cases.length) { stack.appendChild(h("div", { class: "card empty" }, "No open cases for this wallet.")); return; }
+  for (const c of cases) {
+    const salt = h("input", { class: "inp", placeholder: "Secret word (remember it)", value: "" });
+    const vote = { v: "PAID_ON_TIME" };
+    const opts = h("div", { class: "opts" }, ["PAID_ON_TIME", "PAID_IN_CURE", "NOT_PROVEN"].map((v) => { const b = h("button", { class: "opt", "aria-pressed": String(vote.v === v), text: RULING[v][0], onclick: () => { vote.v = v; [...opts.children].forEach((x) => x.setAttribute("aria-pressed", "false")); b.setAttribute("aria-pressed", "true"); } }); return b; }));
+    const commitOpen = !past(c.commit_deadline), revealOpen = past(c.commit_deadline) && !past(c.reveal_deadline);
+    stack.appendChild(h("div", { class: "item info" },
+      h("div", { class: "row between" }, h("b", { text: `${c.agreement_id} · installment ${c.index + 1}` }), chip(c.revealed ? "Revealed" : c.committed ? "Committed" : "Waiting for your vote", c.revealed ? "ok" : "warn")),
+      h("p", { class: "hint", text: `Tier-1 ruling ${RULING[c.tier1_ruling]?.[0] || c.tier1_ruling}. Commit until ${fmt(c.commit_deadline)}, reveal until ${fmt(c.reveal_deadline)}.` }),
+      h("div", { style: "height:8px" }), opts, h("div", { style: "height:8px" }), h("label", { class: "f" }, "Secret word", salt),
+      h("div", { class: "acts" },
+        commitOpen && !c.committed ? h("button", { class: "btn small primary", text: "Commit vote", onclick: async () => { if (!salt.value) return toast("Enter a secret word first"); const hash = await sha256Hex(`${vote.v}:${salt.value}:${account.toLowerCase()}:${c.agreement_id}:${c.index}`); runTx({ title: "Commit vote", fn: "commit_vote", args: [c.agreement_id, c.index, hash], value: 0n, confirm: true, rows: [["Vote", RULING[vote.v][0]], ["Keep", "your secret word to reveal later"]] }); } }) : null,
+        revealOpen && c.committed && !c.revealed ? h("button", { class: "btn small primary", text: "Reveal vote", onclick: () => { if (!salt.value) return toast("Enter your secret word"); runTx({ title: "Reveal vote", fn: "reveal_vote", args: [c.agreement_id, c.index, vote.v, salt.value], value: 0n, rows: [["Vote", RULING[vote.v][0]]] }); } }) : null)));
+  }
+}
+
+route();
+</script>
+</body>
+</html>
