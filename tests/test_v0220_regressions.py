@@ -90,6 +90,27 @@ class EarlyUnprovenRulingWaitsForDefault(unittest.TestCase):
             verify(c, ag, 1, (url_for(3), "nothing"))
         self.assertTrue(balanced(c)["balanced"])
 
+    def test_settlement_after_a_reversed_default_counts_the_later_installment_as_paid(self):
+        c, ag = provisional_default()
+        as_(PAYER, c, "submit_proof", ag, 1, [url_for(3)])
+        with self.assertRaises(Exception):
+            verify(c, ag, 1, (url_for(3), "nothing"))
+        as_(PAYER, c, "submit_proof", ag, 0, [url_for(2)])
+        verify(c, ag, 0, (url_for(2), tx_json(2, FIRST_DUE - 10)))
+        finalize_all(c, ag)
+        as_(PAYER, c, "submit_proof", ag, 1, [url_for(4)])
+        verify(c, ag, 1, (url_for(4), tx_json(4, FIRST_DUE + 50)))
+        set_now(due(1) + 100)
+        as_(PAYER, c, "submit_proof", ag, 2, [url_for(5)])
+        verify(c, ag, 2, (url_for(5), tx_json(5, due(1) + 50)))
+        finalize_all(c, ag)
+        set_now(due(2) + GRACE + WINDOW + 1)
+        out = json.loads(as_(STRANGER, c, "settle_agreement", ag))
+        self.assertEqual(out["settlement"]["unproven"], 0)
+        self.assertEqual(out["settlement"]["paid_on_time"], 3)
+        self.assertEqual(out["settlement"]["outcome"], "FULFILLED")
+        self.assertTrue(balanced(c)["balanced"])
+
 
 class DefaultFinalHelper(unittest.TestCase):
     def test_no_default_is_not_final(self):

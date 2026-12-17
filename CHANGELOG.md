@@ -10,7 +10,7 @@ Fix for a steward review finding on the 1.0.0 submission. A declared default acc
 - New internal helper `_default_final`: true only when the default is not contested and the declared installment is final unpaid, or still pending after its proof deadline (so no proof can reverse it).
 - A final default can no longer be contested or reversed, so no accelerated negative ruling can ever depend on a default that later changes. If the default is contested or reversed, the later installments simply lose acceleration and keep their normal windows.
 - Interface and storage are unchanged (`tools/compat_check.py` against 0.2.19: compatible, 35 public methods, 16 storage fields). `index.html` is unchanged.
-- Tests: 10 new tests in `tests/test_v0220_regressions.py`; against the 0.2.19 contract 9 of them fail. One existing test (`test_reversal_only_concerns_the_declared_installment`) used a payment dated after the verification time and so passed only by accident through the flawed path; it now uses a valid earlier payment and asserts the paid ruling. 549 tests pass on both contract files.
+- Tests: 11 new tests in `tests/test_v0220_regressions.py` (including settlement after a reversed default); against the 0.2.19 contract 10 of them fail. One existing test (`test_reversal_only_concerns_the_declared_installment`) used a payment dated after the verification time and so passed only by accident through the flawed path; it now uses a valid earlier payment and asserts the paid ruling. 550 tests pass on both contract files.
 - This contract has NOT been redeployed or re-run on GenLayer Studio yet. The 1.0.0 address belongs to the 0.2.19 code.
 
 ## 1.0.0
