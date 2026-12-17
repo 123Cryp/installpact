@@ -12,7 +12,7 @@ import unittest
 
 from _bootstrap import (
     PAYEE, PAYER, STRANGER, GRACE, WINDOW, FIRST_DUE, make_contract, active, as_, set_now, now_offset,
-    explorer, tx_json, url_for, due, ag_of, inst_of, finalize_all, balanced, iso,
+    explorer, tx_json, url_for, due, ag_of, inst_of, finalize_all, balanced, iso, appeal_installment, draw, vote_all,
 )
 
 
@@ -163,6 +163,41 @@ class EarlyUnprovenRulingWaitsForDefault(unittest.TestCase):
             as_(STRANGER, c, "settle_agreement", ag)
         self.assertEqual(inst_of(c, ag, 1)["status"], "ruled")
         self.assertEqual(ag_of(c, ag)["status"], "active")
+
+    def test_a_jury_cannot_make_an_unproven_outcome_final_under_a_provisional_default(self):
+        c = make_contract()
+        ag = active(c, jurors=5)
+        as_(PAYER, c, "submit_proof", ag, 0, [url_for(1)])
+        set_now(due(0) + GRACE + 5)
+        with explorer({url_for(1): "explorer is lagging"}):
+            as_(STRANGER, c, "verify_installment", ag, 0)
+        as_(PAYEE, c, "declare_default", ag, 0)
+        as_(PAYER, c, "submit_proof", ag, 1, [url_for(3)])
+        out = json.loads(verify(c, ag, 1, (url_for(3), tx_json(3, FIRST_DUE + 2))))
+        self.assertEqual(out["tier1_ruling"], "PAID_ON_TIME")
+        appeal_installment(c, ag, 1, by=PAYEE)
+        draw(c, ag, 1)
+        vote_all(c, ag, 1, {"*": "NOT_PROVEN"})
+        self.assertFalse(c._default_final(ag_of(c, ag)))
+        with explorer({url_for(3): "nothing"}):
+            try:
+                as_(STRANGER, c, "finalize_jury", ag, 1)
+            except Exception as error:
+                self.assertIn("not final", str(error))
+        self.assertNotEqual(inst_of(c, ag, 1).get("final_ruling"), "NOT_PROVEN")
+
+    def test_every_finalization_path_shares_one_guard(self):
+        c, ag = provisional_default()
+        as_(PAYER, c, "submit_proof", ag, 1, [url_for(3)])
+        inst = c._load_inst(ag, 1)
+        with self.assertRaises(Exception) as caught:
+            c._finalize_inst(inst, "NOT_PROVEN")
+        self.assertIn("not final", str(caught.exception))
+        self.assertNotEqual(c._load_inst(ag, 1)["status"], "final")
+        c._finalize_inst(c._load_inst(ag, 0), "NOT_PROVEN")
+        self.assertTrue(c._default_final(ag_of(c, ag)))
+        c._finalize_inst(c._load_inst(ag, 1), "NOT_PROVEN")
+        self.assertEqual(c._load_inst(ag, 1)["status"], "final")
 
 
 class DefaultFinalHelper(unittest.TestCase):

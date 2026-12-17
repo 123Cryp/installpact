@@ -1448,6 +1448,8 @@ class InstallPact(gl.Contract):
         return self.installments[self._case_id(agreement_id, index)]
 
     def _finalize_inst(self, inst: dict, ruling: str) -> None:
+        if ruling == "NOT_PROVEN" and self._default_pending(self._load(inst["agreement_id"]), int(inst["index"])):
+            raise gl.vm.UserError("The declared default is not final yet; an unproven outcome for a later installment must wait for it")
         if ruling not in PAID_RULINGS and inst.get("tx_hash"):
             key = str(inst["tx_hash"]).lower()
             if self.payment_claims.get(key, "") == self._case_id(inst["agreement_id"], inst["index"]):
