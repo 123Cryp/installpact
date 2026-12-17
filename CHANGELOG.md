@@ -2,6 +2,17 @@
 
 Project versions. The first line of `contract_deploy.py` (`# v0.2.16`) is the GenVM runner version required by GenLayer Studio, not the project version, and is intentionally unchanged.
 
+## 1.0.1 (contract 0.2.20)
+
+Fix for a steward review finding on the 1.0.0 submission. A declared default accelerated every later installment at once, so a later proof that did not qualify could be ruled NOT_PROVEN inside its own cure window while the default was still provisional (its Tier-1 ruling appealable). If the default was then contested and reversed, that later installment stayed final and unpaid, a genuine on-time payment could no longer be proven, and settlement gave its stake share to the payee.
+
+- `verify_installment`: an unproven ruling inside the installment's own cure window, which exists only because of acceleration, is now refused until the declared default is final. The proof stays submitted and can be verified or replaced later.
+- New internal helper `_default_final`: true only when the default is not contested and the declared installment is final unpaid, or still pending after its proof deadline (so no proof can reverse it).
+- A final default can no longer be contested or reversed, so no accelerated negative ruling can ever depend on a default that later changes. If the default is contested or reversed, the later installments simply lose acceleration and keep their normal windows.
+- Interface and storage are unchanged (`tools/compat_check.py` against 0.2.19: compatible, 35 public methods, 16 storage fields). `index.html` is unchanged.
+- Tests: 10 new tests in `tests/test_v0220_regressions.py`; against the 0.2.19 contract 9 of them fail. One existing test (`test_reversal_only_concerns_the_declared_installment`) used a payment dated after the verification time and so passed only by accident through the flawed path; it now uses a valid earlier payment and asserts the paid ruling. 549 tests pass on both contract files.
+- This contract has NOT been redeployed or re-run on GenLayer Studio yet. The 1.0.0 address belongs to the 0.2.19 code.
+
 ## 1.0.0
 
 First tagged release. The contract code is byte-identical to 0.2.19 (`contract.py` and `contract_deploy.py` unchanged); the version number only labels the first public release. Changes since 0.2.19: the deployed contract address is set as the default in `index.html`, and the version labels in `VERSION` and `README.md`.

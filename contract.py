@@ -1269,8 +1269,11 @@ class InstallPact(gl.Contract):
             raise gl.vm.UserError("The evidence could not be fetched or judged; try again")
         ruling, tx_hash, note = self._apply_claims(case_id, result["candidates"], result["text_bucket"])
         reasoning = (note + " " + str(result.get("reasoning", ""))).strip()[:2000]
-        if ruling == "NOT_PROVEN" and now <= cure_end and not self._accelerated(ag, index):
-            raise gl.vm.UserError("Payment is not proven yet; the payment window is still open, submit better proof or wait")
+        if ruling == "NOT_PROVEN" and now <= cure_end:
+            if not self._accelerated(ag, index):
+                raise gl.vm.UserError("Payment is not proven yet; the payment window is still open, submit better proof or wait")
+            if not self._default_final(ag):
+                raise gl.vm.UserError("The declared default is not final yet; an early unproven ruling must wait for it")
         frozen = [
             {"url": str(p.get("url", ""))[:300], "excerpt_sha256": str(p.get("excerpt_sha256", ""))[:64],
              "tx": p.get("tx"), "content": str(p.get("content", ""))[:6000]}
@@ -1344,6 +1347,21 @@ class InstallPact(gl.Contract):
     def _breach_active(self, ag: dict) -> bool:
         breach = ag.get("breach")
         return bool(breach) and not breach.get("contested")
+
+    def _default_final(self, ag: dict) -> bool:
+        """A declared default can no longer be contested or reversed once it
+        is not suspended and the declared installment is final unpaid, or is
+        still pending after its proof deadline (no proof can be submitted)."""
+        breach = ag.get("breach")
+        if not breach or breach.get("contested"):
+            return False
+        declared = int(breach["installment"])
+        inst = self._load_inst(ag["agreement_id"], declared)
+        if inst["status"] == "final":
+            return inst["final_ruling"] == "NOT_PROVEN"
+        if inst["status"] == "pending":
+            return self._now_utc() > self._times(ag, declared)[3]
+        return False
 
     def _breach_window_end(self, ag: dict):
         breach = ag["breach"]

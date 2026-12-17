@@ -1,0 +1,125 @@
+"""v0.2.20: an early unproven ruling for a later installment waits until the
+declared default is final.
+
+Before this change a declared default accelerated every later installment at
+once, so a later proof that did not qualify could be ruled NOT_PROVEN inside
+its own cure window while the default was still only provisional. If the
+default was then contested and reversed, that later installment stayed final
+and unpaid, and a genuine on-time payment could no longer be proven.
+"""
+import json
+import unittest
+
+from _bootstrap import (
+    PAYEE, PAYER, STRANGER, GRACE, WINDOW, FIRST_DUE, make_contract, active, as_, set_now, now_offset,
+    explorer, tx_json, url_for, due, ag_of, inst_of, finalize_all, balanced,
+)
+
+
+def provisional_default():
+    c = make_contract()
+    ag = active(c)
+    as_(PAYER, c, "submit_proof", ag, 0, [url_for(1)])
+    set_now(due(0) + GRACE + 5)
+    with explorer({url_for(1): "explorer is lagging"}):
+        as_(STRANGER, c, "verify_installment", ag, 0)
+    as_(PAYEE, c, "declare_default", ag, 0)
+    return c, ag
+
+
+def verify(c, ag, index, page):
+    with explorer({page[0]: page[1]}):
+        return as_(STRANGER, c, "verify_installment", ag, index)
+
+
+class EarlyUnprovenRulingWaitsForDefault(unittest.TestCase):
+    def test_nonqualifying_later_proof_is_refused_while_the_default_is_provisional(self):
+        c, ag = provisional_default()
+        self.assertTrue(c._accelerated(ag_of(c, ag), 1))
+        as_(PAYER, c, "submit_proof", ag, 1, [url_for(3)])
+        with self.assertRaises(Exception) as caught:
+            verify(c, ag, 1, (url_for(3), "nothing"))
+        self.assertIn("not final", str(caught.exception))
+        inst = inst_of(c, ag, 1)
+        self.assertEqual(inst["status"], "submitted")
+        self.assertIsNone(inst["tier1_ruling"])
+
+    def test_reversed_default_leaves_the_later_installment_provable(self):
+        c, ag = provisional_default()
+        as_(PAYER, c, "submit_proof", ag, 1, [url_for(3)])
+        with self.assertRaises(Exception):
+            verify(c, ag, 1, (url_for(3), "nothing"))
+        as_(PAYER, c, "submit_proof", ag, 0, [url_for(2)])
+        verify(c, ag, 0, (url_for(2), tx_json(2, FIRST_DUE - 10)))
+        self.assertTrue(ag_of(c, ag)["breach"]["contested"])
+        finalize_all(c, ag)
+        self.assertIsNone(ag_of(c, ag)["breach"])
+        self.assertEqual(ag_of(c, ag)["reversed_defaults"], [0])
+        self.assertFalse(c._accelerated(ag_of(c, ag), 1))
+        as_(PAYER, c, "submit_proof", ag, 1, [url_for(4)])
+        out = json.loads(verify(c, ag, 1, (url_for(4), tx_json(4, FIRST_DUE + 50))))
+        self.assertEqual(out["tier1_ruling"], "PAID_ON_TIME")
+        self.assertEqual(inst_of(c, ag, 1)["status"], "ruled")
+
+    def test_contested_default_also_blocks_the_early_unproven_ruling(self):
+        c, ag = provisional_default()
+        as_(PAYER, c, "submit_proof", ag, 0, [url_for(2)])
+        verify(c, ag, 0, (url_for(2), tx_json(2, FIRST_DUE - 10)))
+        self.assertTrue(ag_of(c, ag)["breach"]["contested"])
+        as_(PAYER, c, "submit_proof", ag, 1, [url_for(3)])
+        with self.assertRaises(Exception) as caught:
+            verify(c, ag, 1, (url_for(3), "nothing"))
+        self.assertIn("payment window is still open", str(caught.exception))
+
+    def test_final_default_allows_the_early_unproven_ruling(self):
+        c, ag = provisional_default()
+        as_(PAYER, c, "submit_proof", ag, 1, [url_for(3)])
+        with self.assertRaises(Exception):
+            verify(c, ag, 1, (url_for(3), "nothing"))
+        set_now(now_offset() + WINDOW + 1)
+        as_(STRANGER, c, "finalize_installment", ag, 0)
+        self.assertEqual(inst_of(c, ag, 0)["final_ruling"], "NOT_PROVEN")
+        self.assertTrue(c._default_final(ag_of(c, ag)))
+        out = json.loads(verify(c, ag, 1, (url_for(3), "nothing")))
+        self.assertEqual(out["tier1_ruling"], "NOT_PROVEN")
+
+    def test_the_wait_leaves_accounting_balanced(self):
+        c, ag = provisional_default()
+        as_(PAYER, c, "submit_proof", ag, 1, [url_for(3)])
+        with self.assertRaises(Exception):
+            verify(c, ag, 1, (url_for(3), "nothing"))
+        self.assertTrue(balanced(c)["balanced"])
+
+
+class DefaultFinalHelper(unittest.TestCase):
+    def test_no_default_is_not_final(self):
+        c = make_contract()
+        ag = active(c)
+        self.assertFalse(c._default_final(ag_of(c, ag)))
+
+    def test_ruled_declared_installment_is_not_final(self):
+        c, ag = provisional_default()
+        self.assertFalse(c._default_final(ag_of(c, ag)))
+
+    def test_unproven_installment_past_its_proof_deadline_is_final(self):
+        c = make_contract()
+        ag = active(c)
+        set_now(due(0) + GRACE + WINDOW + 1)
+        as_(PAYEE, c, "declare_default", ag, 0)
+        self.assertTrue(c._default_final(ag_of(c, ag)))
+
+    def test_final_unpaid_declared_installment_is_final(self):
+        c, ag = provisional_default()
+        set_now(now_offset() + WINDOW + 1)
+        as_(STRANGER, c, "finalize_installment", ag, 0)
+        self.assertTrue(c._default_final(ag_of(c, ag)))
+
+    def test_contested_default_is_not_final(self):
+        c, ag = provisional_default()
+        as_(PAYER, c, "submit_proof", ag, 0, [url_for(2)])
+        verify(c, ag, 0, (url_for(2), tx_json(2, FIRST_DUE - 10)))
+        self.assertFalse(c._default_final(ag_of(c, ag)))
+
+
+if __name__ == "__main__":
+    unittest.main()

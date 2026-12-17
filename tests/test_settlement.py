@@ -395,9 +395,11 @@ class TestWrongfulDefault(unittest.TestCase):
 
     def test_reversal_only_concerns_the_declared_installment(self):
         as_(PAYER, self.c, "submit_proof", self.ag, 1, [url_for(3)])
-        with explorer({url_for(3): tx_json(3, due(0) + GRACE + 100)}):
-            as_(STRANGER, self.c, "verify_installment", self.ag, 1)
+        with explorer({url_for(3): tx_json(3, FIRST_DUE + 2)}):
+            out = json.loads(as_(STRANGER, self.c, "verify_installment", self.ag, 1))
+        self.assertEqual(out["tier1_ruling"], "PAID_ON_TIME")
         self.assertIsNotNone(ag_of(self.c, self.ag)["breach"])
+        self.assertFalse(ag_of(self.c, self.ag)["breach"].get("contested"))
 
 
 class TestAccountingThroughSettlement(unittest.TestCase):

@@ -35,7 +35,7 @@ Either party may appeal a ruling inside the appeal window with a bond. The juror
 
 ## Default and settlement
 
-A paid Tier-1 ruling on the declared installment only marks the default as contested, which stops acceleration. The default is reversed when that ruling becomes final and restored, with a fresh window, if the final ruling is unpaid. An uncontested default accelerates only installments after the declared one.
+A paid Tier-1 ruling on the declared installment only marks the default as contested, which stops acceleration. The default is reversed when that ruling becomes final and restored, with a fresh window, if the final ruling is unpaid. An uncontested default accelerates only installments after the declared one. An early unproven ruling for such an installment (inside its own cure window) is issued only once the default is final, that is, not contested and the declared installment is final unpaid or still pending after its proof deadline; until then the proof stays submitted.
 
 
 `declare_default` (payee only) after the proof deadline of an unpaid installment. It ends the schedule; installments proven afterwards inside the post-default window still count. If the declared installment is later ruled paid, the declaration is lifted at once so the schedule continues, and the agreement records it. At settlement, 30% of the payee stake goes to the payer for every such installment whose FINAL ruling is paid (capped at the whole stake), so a paid ruling overturned on appeal never costs the payee.
