@@ -6,7 +6,7 @@ Scope: schema-strict validation of Blockscout transaction responses, on top of t
 
 | 0.2.19 behavior | Risk | 0.2.20 | Tests failing on 0.2.19 |
 |---|---|---|---|
-| A provisional default let a later, non-qualifying proof be ruled NOT_PROVEN inside its cure window | If the default was then contested and reversed, the later installment stayed unpaid and a real on-time payment could not be proven; its stake share went to the payee | The early unproven ruling waits until the default is final; a final default cannot be reversed | `test_nonqualifying_later_proof_is_refused_while_the_default_is_provisional`, `test_reversed_default_leaves_the_later_installment_provable`, `test_final_default_allows_the_early_unproven_ruling` |
+| A provisional default let a later, non-qualifying proof be ruled NOT_PROVEN (inside or after its cure window), expire as unverified, or finalize while the default could still be contested and reversed | If the default was then contested and reversed, the later installment stayed unpaid and a real on-time payment could not be proven; its stake share went to the payee | The early unproven ruling waits until the default is final; a final default cannot be reversed | `test_nonqualifying_later_proof_is_refused_while_the_default_is_provisional`, `test_reversed_default_leaves_the_later_installment_provable`, `test_final_default_allows_the_early_unproven_ruling` |
 
 Source: steward review of the 1.0.0 submission. Not re-verified on GenLayer Studio yet.
 

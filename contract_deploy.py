@@ -941,11 +941,11 @@ class InstallPact(gl.Contract):
             raise gl.vm.UserError('The evidence could not be fetched or judged; try again')
         ruling, tx_hash, note = self._apply_claims(case_id, result['candidates'], result['text_bucket'])
         reasoning = (note + ' ' + str(result.get('reasoning', ''))).strip()[:2000]
-        if ruling == 'NOT_PROVEN' and now <= cure_end:
-            if not self._accelerated(ag, index):
+        if ruling == 'NOT_PROVEN':
+            if self._default_pending(ag, index):
+                raise gl.vm.UserError('The declared default is not final yet; an unproven ruling for a later installment must wait for it')
+            if now <= cure_end and (not self._accelerated(ag, index)):
                 raise gl.vm.UserError('Payment is not proven yet; the payment window is still open, submit better proof or wait')
-            if not self._default_final(ag):
-                raise gl.vm.UserError('The declared default is not final yet; an early unproven ruling must wait for it')
         frozen = [{'url': str(p.get('url', ''))[:300], 'excerpt_sha256': str(p.get('excerpt_sha256', ''))[:64], 'tx': p.get('tx'), 'content': str(p.get('content', ''))[:6000]} for p in result.get('frozen') or []][:self.MAX_PROOF_URLS]
         self._track(inst['tier1_ruling'], ruling)
         inst['tier1_ruling'] = ruling
@@ -1015,6 +1015,9 @@ class InstallPact(gl.Contract):
             return self._now_utc() > self._times(ag, declared)[3]
         return False
 
+    def _default_pending(self, ag: dict, index: int) -> bool:
+        return self._accelerated(ag, index) and (not self._default_final(ag))
+
     def _breach_window_end(self, ag: dict):
         breach = ag['breach']
         start = self._parse_iso(breach.get('restored_at') or breach['declared_at'])
@@ -1074,6 +1077,8 @@ class InstallPact(gl.Contract):
             raise gl.vm.UserError(f"Cannot finalize an installment in status '{inst['status']}'")
         if self._now_utc() <= self._parse_iso(inst['appeal_deadline']):
             raise gl.vm.UserError('Appeal window has not closed yet')
+        if inst['tier1_ruling'] == 'NOT_PROVEN' and self._default_pending(ag, index):
+            raise gl.vm.UserError('The declared default is not final yet; this unproven ruling must wait for it')
         self._finalize_inst(inst, inst['tier1_ruling'])
         self._log('final', agreement_id, index, gl.message.sender_address, inst['final_ruling'])
         return self.installments[self._case_id(agreement_id, index)]
@@ -1097,6 +1102,8 @@ class InstallPact(gl.Contract):
         inst = self._load_inst(agreement_id, index)
         if inst['status'] != 'submitted':
             raise gl.vm.UserError(f"Cannot expire an installment in status '{inst['status']}'")
+        if self._default_pending(ag, index):
+            raise gl.vm.UserError('The declared default is not final yet; this proof must wait for it')
         _s, _d, cure_end, _p = self._times(ag, index)
         base = max(self._parse_iso(inst['submitted_at']), cure_end)
         if self._now_utc() <= base + datetime.timedelta(seconds=self.RECOVERY_MULTIPLIER * int(ag['window_seconds'])):
@@ -1129,6 +1136,8 @@ class InstallPact(gl.Contract):
         for i in range(count):
             inst = self._load_inst(agreement_id, i)
             if inst['status'] == 'ruled' and now > self._parse_iso(inst['appeal_deadline']):
+                if inst['tier1_ruling'] == 'NOT_PROVEN' and self._default_pending(self._load(agreement_id), i):
+                    continue
                 self._finalize_inst(inst, inst['tier1_ruling'])
         ag = self._load(agreement_id)
         breach = ag.get('breach')

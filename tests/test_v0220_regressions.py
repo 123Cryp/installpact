@@ -12,7 +12,7 @@ import unittest
 
 from _bootstrap import (
     PAYEE, PAYER, STRANGER, GRACE, WINDOW, FIRST_DUE, make_contract, active, as_, set_now, now_offset,
-    explorer, tx_json, url_for, due, ag_of, inst_of, finalize_all, balanced,
+    explorer, tx_json, url_for, due, ag_of, inst_of, finalize_all, balanced, iso,
 )
 
 
@@ -40,7 +40,7 @@ class EarlyUnprovenRulingWaitsForDefault(unittest.TestCase):
         with self.assertRaises(Exception) as caught:
             verify(c, ag, 1, (url_for(3), "nothing"))
         self.assertIn("not final", str(caught.exception))
-        inst = inst_of(c, ag, 1)
+        inst = c._load_inst(ag, 1)
         self.assertEqual(inst["status"], "submitted")
         self.assertIsNone(inst["tier1_ruling"])
 
@@ -110,6 +110,59 @@ class EarlyUnprovenRulingWaitsForDefault(unittest.TestCase):
         self.assertEqual(out["settlement"]["paid_on_time"], 3)
         self.assertEqual(out["settlement"]["outcome"], "FULFILLED")
         self.assertTrue(balanced(c)["balanced"])
+
+    def test_unproven_ruling_after_the_cure_window_also_waits(self):
+        c, ag = provisional_default()
+        as_(PAYER, c, "submit_proof", ag, 1, [url_for(3)])
+        set_now(due(1) + GRACE + 50)
+        with self.assertRaises(Exception) as caught:
+            verify(c, ag, 1, (url_for(3), "nothing"))
+        self.assertIn("not final", str(caught.exception))
+        self.assertEqual(inst_of(c, ag, 1)["status"], "submitted")
+
+    def test_unverified_proof_cannot_expire_under_a_provisional_default(self):
+        c, ag = provisional_default()
+        as_(PAYER, c, "submit_proof", ag, 1, [url_for(3)])
+        set_now(due(1) + GRACE + 3 * WINDOW + 10)
+        with self.assertRaises(Exception) as caught:
+            as_(STRANGER, c, "expire_unverified", ag, 1)
+        self.assertIn("not final", str(caught.exception))
+        self.assertEqual(inst_of(c, ag, 1)["status"], "submitted")
+
+    def test_unverified_proof_expires_once_the_default_is_final(self):
+        c, ag = provisional_default()
+        as_(PAYER, c, "submit_proof", ag, 1, [url_for(3)])
+        set_now(now_offset() + WINDOW + 1)
+        as_(STRANGER, c, "finalize_installment", ag, 0)
+        set_now(due(1) + GRACE + 3 * WINDOW + 10)
+        as_(STRANGER, c, "expire_unverified", ag, 1)
+        self.assertEqual(inst_of(c, ag, 1)["final_ruling"], "NOT_PROVEN")
+
+    def test_finalizing_a_stored_unproven_ruling_waits_for_the_default(self):
+        c, ag = provisional_default()
+        inst = c._load_inst(ag, 1)
+        inst["status"] = "ruled"
+        inst["tier1_ruling"] = "NOT_PROVEN"
+        inst["appeal_deadline"] = iso(now_offset() + 10)
+        c._save_inst(inst)
+        set_now(now_offset() + 20)
+        with self.assertRaises(Exception) as caught:
+            as_(STRANGER, c, "finalize_installment", ag, 1)
+        self.assertIn("not final", str(caught.exception))
+        self.assertEqual(inst_of(c, ag, 1)["status"], "ruled")
+
+    def test_settlement_does_not_finalize_a_dependent_unproven_ruling(self):
+        c, ag = provisional_default()
+        inst = c._load_inst(ag, 1)
+        inst["status"] = "ruled"
+        inst["tier1_ruling"] = "NOT_PROVEN"
+        inst["appeal_deadline"] = iso(now_offset() + 10)
+        c._save_inst(inst)
+        set_now(now_offset() + 100)
+        with self.assertRaises(Exception):
+            as_(STRANGER, c, "settle_agreement", ag)
+        self.assertEqual(inst_of(c, ag, 1)["status"], "ruled")
+        self.assertEqual(ag_of(c, ag)["status"], "active")
 
 
 class DefaultFinalHelper(unittest.TestCase):
