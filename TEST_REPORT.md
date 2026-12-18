@@ -44,7 +44,30 @@
 | `IP_CONTRACT=<v0.2.18>/contract.py python3 -m unittest discover -s tests -p "test_v0219*"` | Ran 25: 12 failures, 13 pass. The 12 are exactly the loosened rules; the 13 cover valid responses (unchanged behavior) and cases v0.2.18 already rejected. |
 | `IP_CONTRACT=<v0.2.18>/contract.py python3 -m unittest discover -s tests` | Ran 539: 15 failures = the 12 above + the 3 v0.2.18 tests now asserting stricter behavior (`test_decimals_only_on_the_token_are_enough`, `test_confirmations_threshold`, `test_null_transfer_list_is_an_empty_list`). No other test changed outcome. |
 
+## Live GenLayer Studio run (contract 0.2.20)
+
+Run by hand on GenLayer Studio, contract `0x2655e017506128d9F9F2A60dc9f4CE08338Fdf33`, agreement `ag_0`, 2 installments, stake 30 GEN, interval 1800 s, grace 900 s, window 1200 s. Evidence: three Base Sepolia transactions read through Blockscout JSON. This is a Studio run only, not an audit, and not a claim of production readiness. Explorer data is not cryptographic proof.
+
+| Step | Result |
+|---|---|
+| Deploy, create (30 GEN), accept (30 GEN) | SUCCESS |
+| Proof for installment 1 outside its window, verify | NOT_PROVEN |
+| Payee declares default on installment 1 | SUCCESS |
+| Proof for installment 2 submitted while the default is provisional | SUCCESS |
+| Verify installment 2 (would be an accelerated unproven outcome) | ERROR, refused as intended |
+| Later on-time proof for installment 1, verify | PAID_ON_TIME, default becomes contested |
+| Finalize installment 2 and settle while contested | both ERROR |
+| Finalize installment 1 after its appeal window | final PAID_ON_TIME, default reversed (`reversed_defaults` = [0], `breach` = null) |
+| Proof for installment 2 (on time), verify, finalize after its appeal window | PAID_ON_TIME, final PAID_ON_TIME |
+| Settle | FULFILLED, 2 on time, 0 unproven, payee stake slashed 9 GEN |
+| Withdraw payee / payer | 21 GEN / 39 GEN |
+| Accounting after withdrawals | balanced, balance 0, pending 0 |
+
+Negative calls that returned ERROR as expected: `declare_default` by the payer, `declare_default` on a proven installment, `finalize_installment` and `settle_agreement` inside an open appeal window, `withdraw` with nothing to withdraw, `submit_proof` on a ruled installment, and a second `settle_agreement`, `withdraw` for the payee and `withdraw` for the payer after settlement.
+
+The same scenario fails on 0.2.19 offline at the proof submission of the later installment, which is the flaw fixed in 0.2.20.
+
 ## Not run
 
 - pyflakes, pylint: not installed, and no package network in this environment.
-- Any GenLayer Studio, testnet or mainnet execution.
+- Any testnet or mainnet execution. The live run above is Studio only.
