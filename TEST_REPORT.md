@@ -6,8 +6,8 @@
 
 | # | Command (run in the project root) | Result |
 |---|---|---|
-| 1 | `python3 -m unittest discover -s tests` | Ran 566, OK (0 failures, 0 errors) |
-| 2 | `IP_CONTRACT="$PWD/contract_deploy.py" python3 -m unittest discover -s tests` | Ran 566, OK (0 failures, 0 errors) |
+| 1 | `python3 -m unittest discover -s tests` | Ran 568, OK (0 failures, 0 errors) |
+| 2 | `IP_CONTRACT="$PWD/contract_deploy.py" python3 -m unittest discover -s tests` | Ran 568, OK (0 failures, 0 errors) |
 | 3 | `python3.11/3.12/3.13 -c "compile(open(F).read(), F, 'exec')"` for `contract.py`, `contract_deploy.py` | 6 of 6 OK |
 | 4 | `python3 tools/build_deploy.py --check` | exit 0 (deploy file equals build output) |
 | 5 | `python3 tools/compat_check.py <v0.2.20 dir> .` | 35 public methods, 16 storage fields, 29 frontend calls: compatible, exit 0 (baseline: v0.2.20) |
@@ -28,15 +28,15 @@
 | test_v0218_regressions.py | 43 | OK | OK |
 | test_v0219_regressions.py | 25 | OK | OK |
 | test_v0220_regressions.py | 18 | OK | OK |
-| test_v0221_regressions.py | 9 | OK | OK |
+| test_v0221_regressions.py | 11 | OK | OK |
 | test_views_text.py | 32 | OK | OK |
-| **Total** | **566** | **566 / 0 failed** | **566 / 0 failed** |
+| **Total** | **568** | **568 / 0 failed** | **568 / 0 failed** |
 
 ## Against the 0.2.20 contract
 
 | Command | Result |
 |---|---|
-| `IP_CONTRACT=<v0.2.20>/contract.py python3 -m unittest discover -s tests -p "test_v0221*"` | Ran 9: 6 fail on 0.2.20 (4 failures, 2 errors), 3 pass (cases 0.2.20 already handled). |
+| `IP_CONTRACT=<v0.2.20>/contract.py python3 -m unittest discover -s tests -p "test_v0221*"` | Ran 11: 8 fail on 0.2.20 (6 failures, 2 errors), 3 pass (cases 0.2.20 already handled). |
 
 ## Against the 0.2.19 contract
 

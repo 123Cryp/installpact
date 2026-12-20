@@ -27,6 +27,15 @@ def provisional_default():
     return c, ag
 
 
+def keep_declared_open(c, ag):
+    """Hold the declared installment under a pending appeal, so the default
+    can still change and stays provisional however much time passes."""
+    inst = c._load_inst(ag, 0)
+    inst["status"] = "appeal_filed"
+    inst["appeal"] = {"appellant": PAYER}
+    c._save_inst(inst)
+
+
 def verify(c, ag, index, page):
     with explorer({page[0]: page[1]}):
         return as_(STRANGER, c, "verify_installment", ag, index)
@@ -114,6 +123,7 @@ class EarlyUnprovenRulingWaitsForDefault(unittest.TestCase):
 
     def test_unproven_ruling_after_the_cure_window_also_waits(self):
         c, ag = provisional_default()
+        keep_declared_open(c, ag)
         as_(PAYER, c, "submit_proof", ag, 1, [url_for(3)])
         set_now(due(1) + GRACE + 50)
         with self.assertRaises(Exception) as caught:
@@ -123,6 +133,7 @@ class EarlyUnprovenRulingWaitsForDefault(unittest.TestCase):
 
     def test_unverified_proof_cannot_expire_under_a_provisional_default(self):
         c, ag = provisional_default()
+        keep_declared_open(c, ag)
         as_(PAYER, c, "submit_proof", ag, 1, [url_for(3)])
         set_now(due(1) + GRACE + 3 * WINDOW + 10)
         with self.assertRaises(Exception) as caught:
@@ -173,6 +184,7 @@ class EarlyUnprovenRulingWaitsForDefault(unittest.TestCase):
         with explorer({url_for(1): "explorer is lagging"}):
             as_(STRANGER, c, "verify_installment", ag, 0)
         as_(PAYEE, c, "declare_default", ag, 0)
+        keep_declared_open(c, ag)
         as_(PAYER, c, "submit_proof", ag, 1, [url_for(3)])
         out = json.loads(verify(c, ag, 1, (url_for(3), tx_json(3, FIRST_DUE + 2))))
         self.assertEqual(out["tier1_ruling"], "PAID_ON_TIME")

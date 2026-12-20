@@ -6,7 +6,7 @@ Scope: schema-strict validation of Blockscout transaction responses, on top of t
 
 | 0.2.20 behavior | Risk | 0.2.21 | Tests failing on 0.2.20 |
 |---|---|---|---|
-| A provisional default shortened the proof deadline of every later installment to one window after the declaration | If the default was contested and reversed after the later installment's original deadline, the payer could not file the blocked proof and settlement gave the installment's stake share to the payee | Deadlines are shortened only once the default is final, and the shortened window starts at finality | `test_v0221_regressions.py` (6 of 9) |
+| A provisional default shortened the proof deadline of every later installment to one window after the declaration | If the default was contested and reversed after the later installment's original deadline, the payer could not file the blocked proof and settlement gave the installment's stake share to the payee | Deadlines are shortened only once the default is final, and the shortened window starts at finality | `test_v0221_regressions.py` (8 of 11) |
 
 Source: second steward review of the 1.0.0 submission. Not re-verified on GenLayer Studio yet.
 

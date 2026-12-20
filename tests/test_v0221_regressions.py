@@ -28,6 +28,15 @@ def provisional_default():
     return c, ag
 
 
+def keep_declared_open(c, ag):
+    """Hold the declared installment under a pending appeal, so the default
+    can still change and stays provisional however much time passes."""
+    inst = c._load_inst(ag, 0)
+    inst["status"] = "appeal_filed"
+    inst["appeal"] = {"appellant": PAYER}
+    c._save_inst(inst)
+
+
 def verify(c, ag, index, page):
     with explorer({page[0]: page[1]}):
         return as_(STRANGER, c, "verify_installment", ag, index)
@@ -44,6 +53,7 @@ class ProvisionalDefaultKeepsTheScheduledDeadline(unittest.TestCase):
         c, ag = provisional_default()
         v = view_of(c, ag, 1)
         self.assertEqual(v["proof_deadline"], v["scheduled_proof_deadline"])
+        keep_declared_open(c, ag)
         set_now(OLD_WINDOW_END + 100)
         v = view_of(c, ag, 1)
         self.assertEqual(v["proof_deadline"], v["scheduled_proof_deadline"])
@@ -128,6 +138,25 @@ class FinalDefaultShortensFromTheMomentItIsFinal(unittest.TestCase):
         self.assertTrue(c._default_final(ag_of(c, ag)))
         v = view_of(c, ag, 1)
         self.assertEqual(v["proof_deadline"], iso(due(0) + GRACE + 2 * WINDOW))
+
+
+class UnfinalizedUnprovenRulingDoesNotMoveDeadlinesBackwards(unittest.TestCase):
+    def test_deadline_is_shortened_from_the_appeal_deadline_without_a_finalize_call(self):
+        c, ag = provisional_default()
+        appeal_end = int((c._parse_iso(inst_of(c, ag, 0)["appeal_deadline"]) - c._parse_iso(iso(0))).total_seconds())
+        set_now(appeal_end + 1)
+        self.assertTrue(c._default_final(ag_of(c, ag)))
+        before = view_of(c, ag, 2)["proof_deadline"]
+        self.assertEqual(before, iso(appeal_end + WINDOW))
+        set_now(appeal_end + WINDOW + 300)
+        as_(STRANGER, c, "finalize_installment", ag, 0)
+        self.assertEqual(view_of(c, ag, 2)["proof_deadline"], before)
+
+    def test_inside_the_appeal_window_the_default_is_not_final(self):
+        c, ag = provisional_default()
+        self.assertFalse(c._default_final(ag_of(c, ag)))
+        v = view_of(c, ag, 2)
+        self.assertEqual(v["proof_deadline"], v["scheduled_proof_deadline"])
 
 
 if __name__ == "__main__":

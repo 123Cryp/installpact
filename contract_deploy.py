@@ -1013,6 +1013,8 @@ class InstallPact(gl.Contract):
             return inst['final_ruling'] == 'NOT_PROVEN'
         if inst['status'] == 'pending':
             return self._now_utc() > self._times(ag, declared)[3]
+        if inst['status'] == 'ruled' and inst['tier1_ruling'] == 'NOT_PROVEN' and inst.get('appeal_deadline'):
+            return self._now_utc() > self._parse_iso(inst['appeal_deadline'])
         return False
 
     def _default_pending(self, ag: dict, index: int) -> bool:
@@ -1026,7 +1028,7 @@ class InstallPact(gl.Contract):
         if ag['breach'].get('restored_at'):
             return self._parse_iso(ag['breach']['restored_at'])
         inst = self._load_inst(ag['agreement_id'], declared)
-        if inst['status'] == 'final':
+        if inst['status'] in ('final', 'ruled'):
             if not inst.get('appeal') and inst.get('appeal_deadline'):
                 return self._parse_iso(inst['appeal_deadline'])
             if inst.get('finalized_at'):
