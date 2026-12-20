@@ -35,7 +35,8 @@ def verify(c, ag, index, page):
 class EarlyUnprovenRulingWaitsForDefault(unittest.TestCase):
     def test_nonqualifying_later_proof_is_refused_while_the_default_is_provisional(self):
         c, ag = provisional_default()
-        self.assertTrue(c._accelerated(ag_of(c, ag), 1))
+        self.assertTrue(c._default_pending(ag_of(c, ag), 1))
+        self.assertFalse(c._accelerated(ag_of(c, ag), 1))
         as_(PAYER, c, "submit_proof", ag, 1, [url_for(3)])
         with self.assertRaises(Exception) as caught:
             verify(c, ag, 1, (url_for(3), "nothing"))

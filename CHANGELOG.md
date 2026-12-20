@@ -2,6 +2,17 @@
 
 Project versions. The first line of `contract_deploy.py` (`# v0.2.16`) is the GenVM runner version required by GenLayer Studio, not the project version, and is intentionally unchanged.
 
+## 1.0.2 (contract 0.2.21)
+
+Fix for a second steward review finding on the 1.0.0 submission. A declared, uncontested default shortened the proof window of every later installment to one window after the declaration. If that default was later contested and reversed after the later installment's original proof deadline, the payer had no chance to file the blocked proof, settlement counted the installment as unpaid and gave its stake share to the payee.
+
+- A deadline is now shortened only once the declared default is final. While the default is provisional (the declared installment is still open, ruled and appealable, or contested) every later installment keeps its scheduled proof deadline, so a proof can be filed at any time up to it.
+- When the default becomes final, the shortened window of one proof window starts at that moment, not at the declaration: at the end of the appeal window of the unappealed unproven ruling (independent of who calls `finalize_installment` and when), at the moment a contested default is restored (`restored_at`), at the finalization time after an appeal, or at the proof deadline of a declared installment that was never proven.
+- `_accelerated` now means a final default shortening later installments. A new helper `_after_declared` is true for the installments after an uncontested declared default, and `_default_pending` is true for them while the default is not final, which keeps every negative outcome for them blocked as in 0.2.20.
+- Interface and storage are unchanged (`tools/compat_check.py` against 0.2.20: compatible, 35 public methods, 16 storage fields). `index.html` changes only in the default contract address after the new deployment.
+- Tests: 9 new tests in `tests/test_v0221_regressions.py`; against the 0.2.20 contract 6 of them fail (4 failures, 2 errors). Two older tests were adjusted because the window now starts at finality: `test_a_default_stays_when_the_installment_is_never_proven` (clock moved one second later) and the provisional-default test in `test_v0220_regressions.py` (it now asserts `_default_pending` and not `_accelerated`). 566 tests pass on both contract files.
+- This contract has NOT been redeployed or run on GenLayer Studio yet. The 0.2.20 address `0x2655e017506128d9F9F2A60dc9f4CE08338Fdf33` belongs to the 0.2.20 code.
+
 ## 1.0.1 (contract 0.2.20)
 
 Fix for a steward review finding on the 1.0.0 submission. A declared default accelerated every later installment at once, so a later proof that did not qualify could be ruled NOT_PROVEN inside its own cure window while the default was still provisional (its Tier-1 ruling appealable). If the default was then contested and reversed, that later installment stayed final and unpaid, a genuine on-time payment could no longer be proven, and settlement gave its stake share to the payee.

@@ -388,7 +388,7 @@ class TestWrongfulDefault(unittest.TestCase):
         self.assertTrue(balanced(c)["balanced"])
 
     def test_a_default_stays_when_the_installment_is_never_proven(self):
-        set_now(due(0) + GRACE + 2 * WINDOW + 5)
+        set_now(due(0) + GRACE + 2 * WINDOW + 6)
         out = settle(self.c, self.ag)["settlement"]
         self.assertEqual(out["unproven"], 3)
         self.assertEqual(ag_of(self.c, self.ag)["bond_slashed"], "0")

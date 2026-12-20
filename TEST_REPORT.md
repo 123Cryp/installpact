@@ -1,4 +1,4 @@
-# InstallPact 0.2.20 test report
+# InstallPact 0.2.21 test report
 
 **All results below come from offline tests with a stub of the GenLayer SDK, mocked web responses and a mocked LLM. No test ran on a real GenLayer network, Studio or testnet.** Python 3.13 unless stated.
 
@@ -6,12 +6,12 @@
 
 | # | Command (run in the project root) | Result |
 |---|---|---|
-| 1 | `python3 -m unittest discover -s tests` | Ran 557, OK (0 failures, 0 errors) |
-| 2 | `IP_CONTRACT="$PWD/contract_deploy.py" python3 -m unittest discover -s tests` | Ran 557, OK (0 failures, 0 errors) |
+| 1 | `python3 -m unittest discover -s tests` | Ran 566, OK (0 failures, 0 errors) |
+| 2 | `IP_CONTRACT="$PWD/contract_deploy.py" python3 -m unittest discover -s tests` | Ran 566, OK (0 failures, 0 errors) |
 | 3 | `python3.11/3.12/3.13 -c "compile(open(F).read(), F, 'exec')"` for `contract.py`, `contract_deploy.py` | 6 of 6 OK |
 | 4 | `python3 tools/build_deploy.py --check` | exit 0 (deploy file equals build output) |
-| 5 | `python3 tools/compat_check.py <v0.2.19 dir> .` | 35 public methods, 16 storage fields, 29 frontend calls: compatible, exit 0 (baseline: v0.2.19) |
-| 6 | `cmp index.html <v0.2.19>/index.html` | identical |
+| 5 | `python3 tools/compat_check.py <v0.2.20 dir> .` | 35 public methods, 16 storage fields, 29 frontend calls: compatible, exit 0 (baseline: v0.2.20) |
+| 6 | `git diff --stat -- index.html` | no change in this version so far (the default contract address changes after the new deployment) |
 | 7 | AST checks (closures without `self`, no undefined names, no duplicate definitions, ASCII only) | all clean |
 
 ## Per file (source / deploy)
@@ -28,8 +28,15 @@
 | test_v0218_regressions.py | 43 | OK | OK |
 | test_v0219_regressions.py | 25 | OK | OK |
 | test_v0220_regressions.py | 18 | OK | OK |
+| test_v0221_regressions.py | 9 | OK | OK |
 | test_views_text.py | 32 | OK | OK |
-| **Total** | **557** | **557 / 0 failed** | **557 / 0 failed** |
+| **Total** | **566** | **566 / 0 failed** | **566 / 0 failed** |
+
+## Against the 0.2.20 contract
+
+| Command | Result |
+|---|---|
+| `IP_CONTRACT=<v0.2.20>/contract.py python3 -m unittest discover -s tests -p "test_v0221*"` | Ran 9: 6 fail on 0.2.20 (4 failures, 2 errors), 3 pass (cases 0.2.20 already handled). |
 
 ## Against the 0.2.19 contract
 
@@ -44,7 +51,7 @@
 | `IP_CONTRACT=<v0.2.18>/contract.py python3 -m unittest discover -s tests -p "test_v0219*"` | Ran 25: 12 failures, 13 pass. The 12 are exactly the loosened rules; the 13 cover valid responses (unchanged behavior) and cases v0.2.18 already rejected. |
 | `IP_CONTRACT=<v0.2.18>/contract.py python3 -m unittest discover -s tests` | Ran 539: 15 failures = the 12 above + the 3 v0.2.18 tests now asserting stricter behavior (`test_decimals_only_on_the_token_are_enough`, `test_confirmations_threshold`, `test_null_transfer_list_is_an_empty_list`). No other test changed outcome. |
 
-## Live GenLayer Studio run (contract 0.2.20)
+## Live GenLayer Studio run (contract 0.2.20, before the 0.2.21 fix)
 
 Run by hand on GenLayer Studio, contract `0x2655e017506128d9F9F2A60dc9f4CE08338Fdf33`, agreement `ag_0`, 2 installments, stake 30 GEN, interval 1800 s, grace 900 s, window 1200 s. Evidence: three Base Sepolia transactions read through Blockscout JSON. This is a Studio run only, not an audit, and not a claim of production readiness. Explorer data is not cryptographic proof.
 

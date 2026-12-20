@@ -1016,15 +1016,28 @@ class InstallPact(gl.Contract):
         return False
 
     def _default_pending(self, ag: dict, index: int) -> bool:
-        return self._accelerated(ag, index) and (not self._default_final(ag))
+        return self._after_declared(ag, index) and (not self._default_final(ag))
+
+    def _after_declared(self, ag: dict, index: int) -> bool:
+        return self._breach_active(ag) and int(index) > int(ag['breach']['installment'])
+
+    def _default_final_at(self, ag: dict):
+        declared = int(ag['breach']['installment'])
+        if ag['breach'].get('restored_at'):
+            return self._parse_iso(ag['breach']['restored_at'])
+        inst = self._load_inst(ag['agreement_id'], declared)
+        if inst['status'] == 'final':
+            if not inst.get('appeal') and inst.get('appeal_deadline'):
+                return self._parse_iso(inst['appeal_deadline'])
+            if inst.get('finalized_at'):
+                return self._parse_iso(inst['finalized_at'])
+        return self._times(ag, declared)[3]
 
     def _breach_window_end(self, ag: dict):
-        breach = ag['breach']
-        start = self._parse_iso(breach.get('restored_at') or breach['declared_at'])
-        return start + datetime.timedelta(seconds=int(ag['window_seconds']))
+        return self._default_final_at(ag) + datetime.timedelta(seconds=int(ag['window_seconds']))
 
     def _accelerated(self, ag: dict, index: int) -> bool:
-        return self._breach_active(ag) and int(index) > int(ag['breach']['installment'])
+        return self._after_declared(ag, index) and self._default_final(ag)
 
     def _effective_deadline(self, ag: dict, index: int):
         _s, _d, _c, proof_deadline = self._times(ag, index)
