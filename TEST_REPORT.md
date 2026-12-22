@@ -1,6 +1,6 @@
 # InstallPact 0.2.21 test report
 
-**All results below come from offline tests with a stub of the GenLayer SDK, mocked web responses and a mocked LLM. No test ran on a real GenLayer network, Studio or testnet.** Python 3.13 unless stated.
+**The automated results below come from offline tests with a stub of the GenLayer SDK, mocked web responses and a mocked LLM.** The manual GenLayer Studio runs are reported separately in the "Live" sections. Python 3.13 unless stated.
 
 ## Commands and results
 
@@ -51,6 +51,44 @@
 | `IP_CONTRACT=<v0.2.18>/contract.py python3 -m unittest discover -s tests -p "test_v0219*"` | Ran 25: 12 failures, 13 pass. The 12 are exactly the loosened rules; the 13 cover valid responses (unchanged behavior) and cases v0.2.18 already rejected. |
 | `IP_CONTRACT=<v0.2.18>/contract.py python3 -m unittest discover -s tests` | Ran 539: 15 failures = the 12 above + the 3 v0.2.18 tests now asserting stricter behavior (`test_decimals_only_on_the_token_are_enough`, `test_confirmations_threshold`, `test_null_transfer_list_is_an_empty_list`). No other test changed outcome. |
 
+## Live GenLayer Studio run (contract 0.2.21)
+
+Run by hand on GenLayer Studio on 22 December 2026, contract `0x206dA1ef57C466C458f492C245567e70b85D2391`. Three agreements, 2 installments each, stake 30 GEN per side. Evidence: Base Sepolia transactions of 0.0001 ETH read through Blockscout JSON. This is a Studio run only, not an audit, and not a claim of production readiness. Explorer data is not cryptographic proof. All times are UTC.
+
+### ag_2: a later installment proven while the default is provisional, then the default reversed
+
+first_due 16:15, interval 1200 s, grace 900 s, window 1500 s.
+
+| Step | Result |
+|---|---|
+| Unrelated older payment submitted for installment 1, verified; payee declares default | SUCCESS |
+| `get_installment` for installment 2 after the declaration | `proof_deadline` 17:15, equal to the scheduled deadline |
+| Valid payment submitted for installment 1, not yet verified (default still provisional) | SUCCESS |
+| Proof for installment 2 submitted at about 17:03 | SUCCESS |
+| Verify both installments | PAID_ON_TIME, default contested |
+| `settle_agreement` inside the appeal windows | ERROR |
+| Finalize both installments | SUCCESS |
+| Settle | FULFILLED, 2 on time, 0 unproven, `reversed_defaults` = [0], `breach` = null, payee stake slashed 9 GEN (to payee 21, to payer 39) |
+
+An offline replay of the same relative timing gives the same result on 0.2.21. On 0.2.20 the installment 2 proof is refused with "proof deadline ... has passed".
+
+### ag_0 and ag_1: final default
+
+| Step | Result |
+|---|---|
+| ag_0: default declared on installment 1; `get_installment` for installment 2 | `proof_deadline` stays at the scheduled 16:15 |
+| ag_1: default declared, installment 1 finalized unproven | installment 2 `proof_deadline` shortened from 16:00 to 15:43:27 |
+| ag_1: late proof for installment 2 | ERROR |
+| ag_1: settle while installment 2 held an unverified proof | ERROR "Installment 1 is not final yet" |
+| ag_1: verify installment 2, then settle | DEFAULTED, 2 unproven |
+| ag_0: settle | DEFAULTED, 2 unproven |
+
+Operator error, recorded for completeness: a proof meant for ag_0 installment 1 was submitted to ag_1 installment 2, and the ag_0 deadline then passed. The reversal scenario was therefore not completed on ag_0 and was repeated as ag_2.
+
+After both `withdraw` calls, `get_accounting` returned balanced, balance 0, pending 0.
+
+Not exercised on Studio: appeals and jury rulings, drand. One further payee call returned ERROR after the finalize steps on ag_2; its message was not captured. Messages of other ERROR rows are quoted only where they were read.
+
 ## Live GenLayer Studio run (contract 0.2.20, before the 0.2.21 fix)
 
 Run by hand on GenLayer Studio, contract `0x2655e017506128d9F9F2A60dc9f4CE08338Fdf33`, agreement `ag_0`, 2 installments, stake 30 GEN, interval 1800 s, grace 900 s, window 1200 s. Evidence: three Base Sepolia transactions read through Blockscout JSON. This is a Studio run only, not an audit, and not a claim of production readiness. Explorer data is not cryptographic proof.
@@ -77,4 +115,4 @@ The same scenario fails on 0.2.19 offline at the proof submission of the later i
 ## Not run
 
 - pyflakes, pylint: not installed, and no package network in this environment.
-- Any testnet or mainnet execution. The live run above is Studio only.
+- Any testnet or mainnet execution. The live runs above are Studio only.

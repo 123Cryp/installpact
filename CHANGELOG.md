@@ -12,7 +12,7 @@ Fix for a second steward review finding on the 1.0.0 submission. A declared, unc
 - `_accelerated` now means a final default shortening later installments. A new helper `_after_declared` is true for the installments after an uncontested declared default, and `_default_pending` is true for them while the default is not final, which keeps every negative outcome for them blocked as in 0.2.20.
 - Interface and storage are unchanged (`tools/compat_check.py` against 0.2.20: compatible, 35 public methods, 16 storage fields). `index.html` changes only in the default contract address after the new deployment.
 - Tests: 11 new tests in `tests/test_v0221_regressions.py`; against the 0.2.20 contract 8 of them fail (6 failures, 2 errors). Older tests adjusted: `test_a_default_stays_when_the_installment_is_never_proven` (clock moved one second later because the window now starts at finality); the provisional-default test in `test_v0220_regressions.py` now asserts `_default_pending` and not `_accelerated`; and three `test_v0220_regressions.py` tests that waited past the declared installment's appeal window now hold that installment under a pending appeal (`keep_declared_open`), because without it the default is final there and their premise (a default that can still change) no longer holds. 568 tests pass on both contract files.
-- This contract has NOT been redeployed or run on GenLayer Studio yet. The 0.2.20 address `0x2655e017506128d9F9F2A60dc9f4CE08338Fdf33` belongs to the 0.2.20 code.
+- Deployed and run by hand on GenLayer Studio at `0x206dA1ef57C466C458f492C245567e70b85D2391` (see TEST_REPORT.md). Appeals and jury rulings were not exercised there.
 
 ## 1.0.1 (contract 0.2.20)
 
@@ -23,7 +23,7 @@ Fix for a steward review finding on the 1.0.0 submission. A declared default acc
 - A final default can no longer be contested or reversed, so no accelerated negative ruling can ever depend on a default that later changes. If the default is contested or reversed, the later installments simply lose acceleration and keep their normal windows.
 - Interface and storage are unchanged (`tools/compat_check.py` against 0.2.19: compatible, 35 public methods, 16 storage fields). `index.html` is unchanged.
 - Tests: 18 new tests in `tests/test_v0220_regressions.py` (including settlement after a reversed default); against the 0.2.19 contract 16 of them fail. One existing test (`test_reversal_only_concerns_the_declared_installment`) used a payment dated after the verification time and so passed only by accident through the flawed path; it now uses a valid earlier payment and asserts the paid ruling. 557 tests pass on both contract files.
-- This contract has NOT been redeployed or re-run on GenLayer Studio yet. The 1.0.0 address belongs to the 0.2.19 code.
+- Later run by hand on GenLayer Studio at `0x2655e017506128d9F9F2A60dc9f4CE08338Fdf33` (see TEST_REPORT.md).
 
 ## 1.0.0
 

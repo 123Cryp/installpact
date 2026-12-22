@@ -8,7 +8,7 @@ Scope: schema-strict validation of Blockscout transaction responses, on top of t
 |---|---|---|---|
 | A provisional default shortened the proof deadline of every later installment to one window after the declaration | If the default was contested and reversed after the later installment's original deadline, the payer could not file the blocked proof and settlement gave the installment's stake share to the payee | Deadlines are shortened only once the default is final, and the shortened window starts at finality | `test_v0221_regressions.py` (8 of 11) |
 
-Source: second steward review of the 1.0.0 submission. Not re-verified on GenLayer Studio yet.
+Source: second steward review of the 1.0.0 submission. Checked by hand on GenLayer Studio (see TEST_REPORT.md).
 
 ## Fixed in 0.2.20
 
@@ -16,7 +16,7 @@ Source: second steward review of the 1.0.0 submission. Not re-verified on GenLay
 |---|---|---|---|
 | A provisional default let a later, non-qualifying proof be ruled NOT_PROVEN (inside or after its cure window), expire as unverified, or finalize while the default could still be contested and reversed | If the default was then contested and reversed, the later installment stayed unpaid and a real on-time payment could not be proven; its stake share went to the payee | The early unproven ruling waits until the default is final; a final default cannot be reversed | `test_nonqualifying_later_proof_is_refused_while_the_default_is_provisional`, `test_reversed_default_leaves_the_later_installment_provable`, `test_final_default_allows_the_early_unproven_ruling` |
 
-Source: steward review of the 1.0.0 submission. Not re-verified on GenLayer Studio yet.
+Source: steward review of the 1.0.0 submission. Checked by hand on GenLayer Studio with 0.2.20 (see TEST_REPORT.md).
 
 ## Fixed in 0.2.19
 
@@ -40,4 +40,4 @@ Source: steward review of the 1.0.0 submission. Not re-verified on GenLayer Stud
 5. **Schema inconsistency.** The swagger requires `TokenInfo.address` but defines `address_hash`; the contract follows the defined property and live data.
 6. **Confirmation threshold.** Near 5 confirmations validators may disagree; retry resolves it.
 7. **Jury pool storage** grows with the number of eligible jurors (since 0.2.17).
-8. **No live validation.** The `gl.nondet.web.get` fetch path, the parser against real Blockscout responses on GenLayer, and drand relay access have only been exercised in mocks.
+8. **Limited live validation.** `gl.nondet.web.get` and the parser ran against real Base Sepolia Blockscout responses in manual GenLayer Studio runs. Appeals, jury rulings and drand relay access have only been exercised in mocks. Nothing has run on a testnet or mainnet.
