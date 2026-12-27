@@ -315,21 +315,21 @@ class Task3StateInteractions(unittest.TestCase):
         self.assertEqual(withdraw(c, PAYEE), STAKE - STAKE * 3000 // 10000)
         self.assertEqual(balanced(c)["balance"], "0")
 
-    def test_accelerated_settlement_respects_earlier_and_submitted_installments(self):
+    def test_settlement_after_a_default_respects_earlier_and_submitted_installments(self):
         c = make_contract()
         ag = active(c, installment_count=4)
         prove(c, ag, 0, 1, due(0) - 100)
         set_now(due(1) + GRACE + WINDOW + 1)
         as_(PAYEE, c, "declare_default", ag, 1)
         as_(PAYER, c, "submit_proof", ag, 2, [url_for(3)])
-        set_now(now_offset() + WINDOW + 1)
+        set_now(due(2) + GRACE + 1)
         with self.assertRaises(Exception):
             as_(STRANGER, c, "settle_agreement", ag)
         with explorer({url_for(3): "nothing"}):
             out = json.loads(as_(STRANGER, c, "verify_installment", ag, 2))
         self.assertEqual(out["tier1_ruling"], "NOT_PROVEN")
         self.assertEqual(json.loads(c.get_installment(ag, 0))["ruling"], "PAID_ON_TIME")
-        set_now(now_offset() + WINDOW + 1)
+        set_now(due(3) + GRACE + WINDOW + 1)
         out = json.loads(as_(STRANGER, c, "settle_agreement", ag))["settlement"]
         self.assertEqual((out["paid_on_time"], out["unproven"]), (1, 3))
         self.assertTrue(balanced(c)["balanced"])

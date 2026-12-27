@@ -1,6 +1,6 @@
 # InstallPact
 
-Version 1.0.2 (contract 0.2.21). A dispute protocol for an agreement paid in N on-chain installments, written as a GenLayer Intelligent Contract.
+Version 1.0.3 (contract 0.2.22). A dispute protocol for an agreement paid in N on-chain installments, written as a GenLayer Intelligent Contract.
 
 One party (the payee) stakes GEN and fixes the whole payment schedule at creation: receiving address, payer address, token, amount per installment, due time per installment, grace period and the explorer domains that count as evidence. The other party (the payer) matches the stake exactly. Each installment is then proven from explorer transaction JSON with integer math, and the stakes settle in proportion to how many installments were actually paid.
 
@@ -10,6 +10,7 @@ One party (the payee) stakes GEN and fixes the whole payment schedule at creatio
 - Graduated settlement: k of N proven installments settle proportionally from the stakes.
 - Cure period: a payment made after the due time but inside the grace period still counts, with a small penalty to the payee.
 - A payment hash can settle only one installment of one agreement, ever.
+- A declared default is a public record only: it never changes the deadline, ruling or settlement share of any installment.
 - A wrongful default declaration is slashed: if the payee declares a default and the installment is later proven paid, 30% of the payee stake goes to the payer.
 
 ## Files

@@ -2,6 +2,18 @@
 
 Project versions. The first line of `contract_deploy.py` (`# v0.2.16`) is the GenVM runner version required by GenLayer Studio, not the project version, and is intentionally unchanged.
 
+## 1.0.3 (contract 0.2.22)
+
+Fix for a third steward review finding. When the payee declared a default later than the proof deadline of that installment plus one window, the shortened deadline of a later installment was already in the past, although its own proof window was still open. Settlement could then count it as unpaid at once.
+
+- A declared default no longer has any effect on another installment. Every installment keeps the proof deadline fixed at creation, an unproven ruling is never issued before the end of its own grace period, and settlement waits until every installment is final or past its own proof deadline.
+- Removed: `_breach_active`, `_default_final`, `_default_pending`, `_after_declared`, `_default_final_at`, `_breach_window_end`, `_accelerated`, `_effective_deadline` and the guards that used them. `proof_deadline` and `scheduled_proof_deadline` in the views are now always equal; both keys stay for compatibility.
+- Unchanged: contesting, reversing and restoring a default, and the 30% slash for a wrongful one.
+- Behavior change: an agreement with a declared default settles at the end of the schedule, not earlier.
+- Interface and storage are unchanged (`tools/compat_check.py` against 0.2.21: compatible, 35 public methods, 16 storage fields). `index.html`: Settle is no longer offered early because of a default, and the declare dialog states the effect.
+- Tests: new `tests/test_v0222_default_independence.py`. 20 tests of the removed acceleration rules were deleted from `test_v0220_regressions.py` and `test_v0221_regressions.py`, and tests in three older files were rewritten to the new rule. 554 tests pass on both contract files.
+- Not yet deployed or run on GenLayer Studio.
+
 ## 1.0.2 (contract 0.2.21)
 
 Fix for a second steward review finding on the 1.0.0 submission. A declared, uncontested default shortened the proof window of every later installment to one window after the declaration. If that default was later contested and reversed after the later installment's original proof deadline, the payer had no chance to file the blocked proof, settlement counted the installment as unpaid and gave its stake share to the payee.

@@ -1187,8 +1187,8 @@ class InstallPact(gl.Contract):
         if caller != ag["payer"].lower():
             raise gl.vm.UserError("Only the payer may submit installment proof")
         now = self._now_utc()
-        if now > self._effective_deadline(ag, index):
-            raise gl.vm.UserError("The proof deadline of this installment has passed (a declared default shortens it for later installments)")
+        if now > self._times(ag, index)[3]:
+            raise gl.vm.UserError("The proof deadline of this installment has passed")
         inst = self._load_inst(agreement_id, index)
         reopen = (
             inst["status"] == "ruled" and inst["tier1_ruling"] == "NOT_PROVEN"
@@ -1270,9 +1270,7 @@ class InstallPact(gl.Contract):
         ruling, tx_hash, note = self._apply_claims(case_id, result["candidates"], result["text_bucket"])
         reasoning = (note + " " + str(result.get("reasoning", ""))).strip()[:2000]
         if ruling == "NOT_PROVEN":
-            if self._default_pending(ag, index):
-                raise gl.vm.UserError("The declared default is not final yet; an unproven ruling for a later installment must wait for it")
-            if now <= cure_end and not self._accelerated(ag, index):
+            if now <= cure_end:
                 raise gl.vm.UserError("Payment is not proven yet; the payment window is still open, submit better proof or wait")
         frozen = [
             {"url": str(p.get("url", ""))[:300], "excerpt_sha256": str(p.get("excerpt_sha256", ""))[:64],
@@ -1314,10 +1312,11 @@ class InstallPact(gl.Contract):
     @gl.public.write
     def declare_default(self, agreement_id: str, index: int) -> str:
         """Only the payee. After the grace period of installment `index` has
-        ended without a proven payment, the payee may declare a default,
-        which ends the schedule: unproven installments settle in the payee's
-        favour. A declaration that is later overturned costs the payee part
-        of its stake."""
+        ended without a proven payment, the payee may put a default on
+        record. It never changes the deadlines, the rulings or the
+        settlement share of any installment: each one is judged on its own
+        schedule, fixed at creation. A declaration that is later overturned
+        costs the payee part of its stake."""
         ag = self._load(agreement_id)
         index = self._index_in_range(ag, index)
         if ag["status"] != "active":
@@ -1344,68 +1343,10 @@ class InstallPact(gl.Contract):
         self._log("default", agreement_id, index, caller)
         return self.agreements[agreement_id]
 
-    def _breach_active(self, ag: dict) -> bool:
-        breach = ag.get("breach")
-        return bool(breach) and not breach.get("contested")
-
-    def _default_final(self, ag: dict) -> bool:
-        """A declared default can no longer be contested or reversed once it
-        is not suspended and the declared installment is final unpaid, or is
-        still pending after its proof deadline (no proof can be submitted)."""
-        breach = ag.get("breach")
-        if not breach or breach.get("contested"):
-            return False
-        declared = int(breach["installment"])
-        inst = self._load_inst(ag["agreement_id"], declared)
-        if inst["status"] == "final":
-            return inst["final_ruling"] == "NOT_PROVEN"
-        if inst["status"] == "pending":
-            return self._now_utc() > self._times(ag, declared)[3]
-        if inst["status"] == "ruled" and inst["tier1_ruling"] == "NOT_PROVEN" and inst.get("appeal_deadline"):
-            return self._now_utc() > self._parse_iso(inst["appeal_deadline"])
-        return False
-
-    def _default_pending(self, ag: dict, index: int) -> bool:
-        """True while a negative outcome for this installment would rest on a
-        default that can still change: the installment is accelerated and the
-        default is not final yet."""
-        return self._after_declared(ag, index) and not self._default_final(ag)
-
-    def _after_declared(self, ag: dict, index: int) -> bool:
-        return self._breach_active(ag) and int(index) > int(ag["breach"]["installment"])
-
-    def _default_final_at(self, ag: dict):
-        declared = int(ag["breach"]["installment"])
-        if ag["breach"].get("restored_at"):
-            return self._parse_iso(ag["breach"]["restored_at"])
-        inst = self._load_inst(ag["agreement_id"], declared)
-        if inst["status"] in ("final", "ruled"):
-            if not inst.get("appeal") and inst.get("appeal_deadline"):
-                return self._parse_iso(inst["appeal_deadline"])
-            if inst.get("finalized_at"):
-                return self._parse_iso(inst["finalized_at"])
-        return self._times(ag, declared)[3]
-
-    def _breach_window_end(self, ag: dict):
-        return self._default_final_at(ag) + datetime.timedelta(seconds=int(ag["window_seconds"]))
-
-    def _accelerated(self, ag: dict, index: int) -> bool:
-        """Only a FINAL default shortens deadlines, and only for installments
-        AFTER the declared one; the shortened window starts when the default
-        became final, so a provisional default never takes a proof window
-        away."""
-        return self._after_declared(ag, index) and self._default_final(ag)
-
-    def _effective_deadline(self, ag: dict, index: int):
-        _s, _d, _c, proof_deadline = self._times(ag, index)
-        if self._accelerated(ag, index):
-            return min(proof_deadline, self._breach_window_end(ag))
-        return proof_deadline
-
     def _contest_breach(self, ag: dict, index: int) -> None:
         """A paid Tier-1 ruling on the declared installment suspends the
-        default (no acceleration) until that ruling is final. Nothing is
-        reversed or slashed yet."""
+        default until that ruling is final. Nothing is reversed or slashed
+        yet."""
         breach = ag.get("breach")
         if not breach or int(breach["installment"]) != int(index) or breach.get("contested"):
             return
@@ -1417,7 +1358,7 @@ class InstallPact(gl.Contract):
     def _on_final(self, inst: dict, ruling: str) -> None:
         """Runs whenever an installment becomes final. A final paid ruling on
         the declared installment reverses the default; a final unpaid ruling
-        restores a contested default, with a fresh proof window."""
+        restores a contested default."""
         ag = self._load(inst["agreement_id"])
         breach = ag.get("breach")
         index = int(inst["index"])
@@ -1458,15 +1399,11 @@ class InstallPact(gl.Contract):
             raise gl.vm.UserError(f"Cannot finalize an installment in status '{inst['status']}'")
         if self._now_utc() <= self._parse_iso(inst["appeal_deadline"]):
             raise gl.vm.UserError("Appeal window has not closed yet")
-        if inst["tier1_ruling"] == "NOT_PROVEN" and self._default_pending(ag, index):
-            raise gl.vm.UserError("The declared default is not final yet; this unproven ruling must wait for it")
         self._finalize_inst(inst, inst["tier1_ruling"])
         self._log("final", agreement_id, index, gl.message.sender_address, inst["final_ruling"])
         return self.installments[self._case_id(agreement_id, index)]
 
     def _finalize_inst(self, inst: dict, ruling: str) -> None:
-        if ruling == "NOT_PROVEN" and self._default_pending(self._load(inst["agreement_id"]), int(inst["index"])):
-            raise gl.vm.UserError("The declared default is not final yet; an unproven outcome for a later installment must wait for it")
         if ruling not in PAID_RULINGS and inst.get("tx_hash"):
             key = str(inst["tx_hash"]).lower()
             if self.payment_claims.get(key, "") == self._case_id(inst["agreement_id"], inst["index"]):
@@ -1491,8 +1428,6 @@ class InstallPact(gl.Contract):
         inst = self._load_inst(agreement_id, index)
         if inst["status"] != "submitted":
             raise gl.vm.UserError(f"Cannot expire an installment in status '{inst['status']}'")
-        if self._default_pending(ag, index):
-            raise gl.vm.UserError("The declared default is not final yet; this proof must wait for it")
         _s, _d, cure_end, _p = self._times(ag, index)
         base = max(self._parse_iso(inst["submitted_at"]), cure_end)
         if self._now_utc() <= base + datetime.timedelta(seconds=self.RECOVERY_MULTIPLIER * int(ag["window_seconds"])):
@@ -1515,7 +1450,7 @@ class InstallPact(gl.Contract):
                 return "OPEN"
             ruling = inst["tier1_ruling"]
         elif status == "pending":
-            return "UNPAID" if now > self._effective_deadline(ag, int(inst["index"])) else "OPEN"
+            return "UNPAID" if now > self._times(ag, int(inst["index"]))[3] else "OPEN"
         else:
             return "OPEN"
         return {"PAID_ON_TIME": "PAID_ON_TIME", "PAID_IN_CURE": "PAID_IN_CURE", "NOT_PROVEN": "UNPAID", "VOID": "VOID"}[ruling]
@@ -1523,9 +1458,8 @@ class InstallPact(gl.Contract):
     @gl.public.write
     def settle_agreement(self, agreement_id: str) -> str:
         """Permissionless. Settles the stakes once every installment is final:
-        all N proven (any time before the schedule ends), the proof windows
-        have all closed, or a declared default and the proof window after it
-        have passed. Per installment the payer's share of the stake is: kept
+        all N proven (any time before the schedule ends), or every proof
+        window has closed. A declared default never brings this forward. Per installment the payer's share of the stake is: kept
         when paid on time, split by the cure penalty when paid in the grace
         period, given to the payee when unproven, returned when void. The
         payee's stake comes back less anything slashed for an overturned
@@ -1538,8 +1472,6 @@ class InstallPact(gl.Contract):
         for i in range(count):
             inst = self._load_inst(agreement_id, i)
             if inst["status"] == "ruled" and now > self._parse_iso(inst["appeal_deadline"]):
-                if inst["tier1_ruling"] == "NOT_PROVEN" and self._default_pending(self._load(agreement_id), i):
-                    continue
                 self._finalize_inst(inst, inst["tier1_ruling"])
         ag = self._load(agreement_id)
         breach = ag.get("breach")
@@ -2072,7 +2004,6 @@ class InstallPact(gl.Contract):
     def _installment_view(self, ag: dict, index: int) -> dict:
         inst = self._load_inst(ag["agreement_id"], index)
         start, due, cure_end, proof_deadline = self._times(ag, index)
-        effective = self._effective_deadline(ag, index)
         try:
             now = self._now_utc()
         except Exception:
@@ -2082,7 +2013,7 @@ class InstallPact(gl.Contract):
             "index": index, "status": inst["status"], "ruling": ruling, "final": inst["status"] == "final",
             "tx_hash": inst["tx_hash"], "attempts": int(inst["attempts"]), "urls": inst["urls"],
             "start": start.isoformat(), "due": due.isoformat(), "cure_end": cure_end.isoformat(),
-            "proof_deadline": effective.isoformat(), "scheduled_proof_deadline": proof_deadline.isoformat(),
+            "proof_deadline": proof_deadline.isoformat(), "scheduled_proof_deadline": proof_deadline.isoformat(),
             "ruled_at": inst["ruled_at"],
             "appeal_deadline": inst["appeal_deadline"], "reasoning": inst["tier1_reasoning"],
             "overdue": None if now is None else (now > due and ruling not in PAID_RULINGS),

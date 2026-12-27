@@ -1,4 +1,4 @@
-# InstallPact 0.2.21 test report
+# InstallPact 0.2.22 test report
 
 **The automated results below come from offline tests with a stub of the GenLayer SDK, mocked web responses and a mocked LLM.** The manual GenLayer Studio runs are reported separately in the "Live" sections. Python 3.13 unless stated.
 
@@ -6,12 +6,12 @@
 
 | # | Command (run in the project root) | Result |
 |---|---|---|
-| 1 | `python3 -m unittest discover -s tests` | Ran 568, OK (0 failures, 0 errors) |
-| 2 | `IP_CONTRACT="$PWD/contract_deploy.py" python3 -m unittest discover -s tests` | Ran 568, OK (0 failures, 0 errors) |
+| 1 | `python3 -m unittest discover -s tests` | Ran 554, OK (0 failures, 0 errors) |
+| 2 | `IP_CONTRACT="$PWD/contract_deploy.py" python3 -m unittest discover -s tests` | Ran 554, OK (0 failures, 0 errors) |
 | 3 | `python3.11/3.12/3.13 -c "compile(open(F).read(), F, 'exec')"` for `contract.py`, `contract_deploy.py` | 6 of 6 OK |
 | 4 | `python3 tools/build_deploy.py --check` | exit 0 (deploy file equals build output) |
-| 5 | `python3 tools/compat_check.py <v0.2.20 dir> .` | 35 public methods, 16 storage fields, 29 frontend calls: compatible, exit 0 (baseline: v0.2.20) |
-| 6 | `git diff --stat -- index.html` | no change in this version so far (the default contract address changes after the new deployment) |
+| 5 | `python3 tools/compat_check.py <v0.2.21 dir> .` | 35 public methods, 16 storage fields, 29 frontend calls: compatible, exit 0 (baseline: v0.2.21) |
+| 6 | Differential test with 6,000 seeds (400 in the suite): random histories with and without default declarations | same call results, installment states and settlement counts |
 | 7 | AST checks (closures without `self`, no undefined names, no duplicate definitions, ASCII only) | all clean |
 
 ## Per file (source / deploy)
@@ -27,10 +27,17 @@
 | test_v0217_regressions.py | 79 | OK | OK |
 | test_v0218_regressions.py | 43 | OK | OK |
 | test_v0219_regressions.py | 25 | OK | OK |
-| test_v0220_regressions.py | 18 | OK | OK |
-| test_v0221_regressions.py | 11 | OK | OK |
+| test_v0220_regressions.py | 5 | OK | OK |
+| test_v0221_regressions.py | 4 | OK | OK |
+| test_v0222_default_independence.py | 6 | OK | OK |
 | test_views_text.py | 32 | OK | OK |
-| **Total** | **568** | **568 / 0 failed** | **568 / 0 failed** |
+| **Total** | **554** | **554 / 0 failed** | **554 / 0 failed** |
+
+## Against the 0.2.21 contract
+
+`IP_CONTRACT=<v0.2.21>/contract.py python3 -m unittest discover -s tests -p "test_v0222*"`: all 6 tests fail on 0.2.21, including the late-declaration scenario of the third review and 78 of the 400 random histories. (The review 1 test fails there only on the error message; 0.2.21 already refused that ruling.)
+
+The sections below for older baselines were recorded with the test files of version 1.0.2.
 
 ## Against the 0.2.20 contract
 
@@ -51,7 +58,7 @@
 | `IP_CONTRACT=<v0.2.18>/contract.py python3 -m unittest discover -s tests -p "test_v0219*"` | Ran 25: 12 failures, 13 pass. The 12 are exactly the loosened rules; the 13 cover valid responses (unchanged behavior) and cases v0.2.18 already rejected. |
 | `IP_CONTRACT=<v0.2.18>/contract.py python3 -m unittest discover -s tests` | Ran 539: 15 failures = the 12 above + the 3 v0.2.18 tests now asserting stricter behavior (`test_decimals_only_on_the_token_are_enough`, `test_confirmations_threshold`, `test_null_transfer_list_is_an_empty_list`). No other test changed outcome. |
 
-## Live GenLayer Studio run (contract 0.2.21)
+## Live GenLayer Studio run (contract 0.2.21, before the 0.2.22 fix)
 
 Run by hand on GenLayer Studio on 22 December 2026, contract `0x206dA1ef57C466C458f492C245567e70b85D2391`. Three agreements, 2 installments each, stake 30 GEN per side. Evidence: Base Sepolia transactions of 0.0001 ETH read through Blockscout JSON. This is a Studio run only, not an audit, and not a claim of production readiness. Explorer data is not cryptographic proof. All times are UTC.
 

@@ -662,7 +662,7 @@ async function pageDetail(main, token, id) {
   }
   if (ag.status === "active") {
     const all = sched.every((i) => i.final);
-    const readyToSettle = past(sched[sched.length - 1].proof_deadline) || all || ag.breach;
+    const readyToSettle = past(sched[sched.length - 1].proof_deadline) || all;
     if (readyToSettle) acts.appendChild(h("button", { class: "btn primary", text: "Settle agreement", onclick: () => runTx({ title: "Settle agreement", fn: "settle_agreement", args: [id], value: 0n, confirm: true, rows: [["Effect", "Splits both stakes by proven installments"]] }) }));
   }
   const sections = [head];
@@ -701,7 +701,7 @@ function instCard(ag, i, who) {
     if (canProve) acts.appendChild(h("button", { class: "btn small primary", text: i.status === "pending" ? "Submit proof" : "Replace proof", onclick: () => proofDialog(ag, i) }));
     if (i.status === "submitted") acts.appendChild(row("Verify proof", "verify_installment", [id, i.index], 0n, [["Reads", "explorer pages submitted as proof"]]));
     if (who.isPayee && !ag.breach && past(i.cure_end) && ((i.status === "pending" && past(i.proof_deadline)) || (["ruled", "final"].includes(i.status) && i.ruling === "NOT_PROVEN")))
-      acts.appendChild(h("button", { class: "btn small danger", text: "Declare default", onclick: () => runTx({ title: "Declare default", fn: "declare_default", args: [id, i.index], value: 0n, confirm: true, rows: [["Installment", String(i.index + 1)], ["Risk", "30% of your stake goes to the payer if this installment ends up proven paid"]] }) }));
+      acts.appendChild(h("button", { class: "btn small danger", text: "Declare default", onclick: () => runTx({ title: "Declare default", fn: "declare_default", args: [id, i.index], value: 0n, confirm: true, rows: [["Installment", String(i.index + 1)], ["Effect", "Puts the default on record. Deadlines and the settlement of every installment stay as scheduled."], ["Risk", "30% of your stake goes to the payer if this installment ends up proven paid"]] }) }));
     if (i.status === "ruled" && (who.isPayee || who.isPayer) && !past(i.appeal_deadline)) {
       const bond = bondFor(ag);
       acts.appendChild(h("button", { class: "btn small", text: "Appeal", onclick: () => runTx({ title: "Appeal ruling", fn: "appeal", args: [id, i.index], value: bond, confirm: true, rows: [["Bond", weiToGen(bond) + " GEN"], ["Needs", "at least 5 staked jurors"]] }) }));

@@ -4,16 +4,15 @@ Before this change a declared, uncontested default shortened the proof window
 of every later installment to one window after the declaration. If the
 default was then contested and reversed, the original deadline of the later
 installment could already have passed, the payer had no chance to file the
-blocked proof, and settlement credited its stake share to the payee. Now a
-deadline is shortened only once the declared default is final, and the
-shortened window starts when the default became final.
+blocked proof, and settlement credited its stake share to the payee. Since
+0.2.22 no default shortens any deadline (test_v0222_default_independence.py).
 """
 import json
 import unittest
 
 from _bootstrap import (
-    PAYEE, PAYER, STRANGER, GRACE, WINDOW, FIRST_DUE, make_contract, active, as_, set_now, now_offset,
-    explorer, tx_json, url_for, due, ag_of, inst_of, finalize_all, balanced, iso, view_of,
+    PAYEE, PAYER, STRANGER, GRACE, WINDOW, FIRST_DUE, make_contract, active, as_, set_now, explorer, tx_json,
+    url_for, due, ag_of, inst_of, finalize_all, balanced, view_of,
 )
 
 
@@ -92,70 +91,6 @@ class ProvisionalDefaultKeepsTheScheduledDeadline(unittest.TestCase):
         as_(PAYER, c, "submit_proof", ag, 0, [url_for(2)])
         verify(c, ag, 0, (url_for(2), tx_json(2, FIRST_DUE - 10)))
         v = view_of(c, ag, 1)
-        self.assertEqual(v["proof_deadline"], v["scheduled_proof_deadline"])
-
-
-class FinalDefaultShortensFromTheMomentItIsFinal(unittest.TestCase):
-    def finalize_default(self, at):
-        set_now(at)
-        as_(STRANGER, c := self.c, "finalize_installment", self.ag, 0)
-        self.assertTrue(c._default_final(ag_of(c, self.ag)))
-
-    def setUp(self):
-        self.c, self.ag = provisional_default()
-
-    def test_window_starts_at_finality_not_at_the_declaration(self):
-        self.finalize_default(OLD_WINDOW_END + 1)
-        v = view_of(self.c, self.ag, 1)
-        self.assertEqual(v["proof_deadline"], iso(NEW_WINDOW_END))
-        self.assertGreater(v["proof_deadline"], iso(OLD_WINDOW_END))
-
-    def test_finality_time_does_not_depend_on_who_finalizes_when(self):
-        self.finalize_default(OLD_WINDOW_END + 100)
-        self.assertEqual(view_of(self.c, self.ag, 1)["proof_deadline"], iso(NEW_WINDOW_END))
-
-    def test_proof_is_accepted_inside_the_new_window_and_refused_after_it(self):
-        self.finalize_default(OLD_WINDOW_END + 1)
-        set_now(NEW_WINDOW_END - 1)
-        as_(PAYER, self.c, "submit_proof", self.ag, 1, [url_for(4)])
-        set_now(NEW_WINDOW_END + 1)
-        with self.assertRaises(Exception) as caught:
-            as_(PAYER, self.c, "submit_proof", self.ag, 2, [url_for(5)])
-        self.assertIn("deadline", str(caught.exception))
-
-    def test_settlement_after_the_new_window_counts_later_installments_unpaid(self):
-        self.finalize_default(OLD_WINDOW_END + 1)
-        set_now(NEW_WINDOW_END + 1)
-        out = json.loads(as_(STRANGER, self.c, "settle_agreement", self.ag))["settlement"]
-        self.assertEqual(out["unproven"], 3)
-        self.assertTrue(balanced(self.c)["balanced"])
-
-    def test_a_default_on_a_never_proven_installment_is_final_when_declared(self):
-        c = make_contract()
-        ag = active(c)
-        set_now(due(0) + GRACE + WINDOW + 1)
-        as_(PAYEE, c, "declare_default", ag, 0)
-        self.assertTrue(c._default_final(ag_of(c, ag)))
-        v = view_of(c, ag, 1)
-        self.assertEqual(v["proof_deadline"], iso(due(0) + GRACE + 2 * WINDOW))
-
-
-class UnfinalizedUnprovenRulingDoesNotMoveDeadlinesBackwards(unittest.TestCase):
-    def test_deadline_is_shortened_from_the_appeal_deadline_without_a_finalize_call(self):
-        c, ag = provisional_default()
-        appeal_end = int((c._parse_iso(inst_of(c, ag, 0)["appeal_deadline"]) - c._parse_iso(iso(0))).total_seconds())
-        set_now(appeal_end + 1)
-        self.assertTrue(c._default_final(ag_of(c, ag)))
-        before = view_of(c, ag, 2)["proof_deadline"]
-        self.assertEqual(before, iso(appeal_end + WINDOW))
-        set_now(appeal_end + WINDOW + 300)
-        as_(STRANGER, c, "finalize_installment", ag, 0)
-        self.assertEqual(view_of(c, ag, 2)["proof_deadline"], before)
-
-    def test_inside_the_appeal_window_the_default_is_not_final(self):
-        c, ag = provisional_default()
-        self.assertFalse(c._default_final(ag_of(c, ag)))
-        v = view_of(c, ag, 2)
         self.assertEqual(v["proof_deadline"], v["scheduled_proof_deadline"])
 
 

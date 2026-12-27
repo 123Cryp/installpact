@@ -266,16 +266,19 @@ class TestBreachSettlement(unittest.TestCase):
         set_now(due(i) + GRACE + WINDOW + 1)
         as_(PAYEE, self.c, "declare_default", self.ag, i)
 
-    def test_early_default_ends_the_schedule_with_the_unpaid_share(self):
+    def test_settlement_after_a_default_waits_for_the_whole_schedule(self):
         prove(self.c, self.ag, 0, 1, due(0) - 100)
         self.breach_at(1)
         set_now(due(1) + GRACE + 2 * WINDOW + 5)
+        with self.assertRaises(Exception):
+            settle(self.c, self.ag)
+        set_now(LAST_DEADLINE(4) + 1)
         out = settle(self.c, self.ag)["settlement"]
         self.assertEqual(out["outcome"], "GRADUATED")
         self.assertEqual((out["paid_on_time"], out["unproven"]), (1, 3))
         self.assertEqual(out["to_payee"], str(STAKE + 3 * (STAKE // 4)))
 
-    def test_settlement_waits_for_the_post_default_proof_window(self):
+    def test_a_default_does_not_bring_settlement_forward(self):
         self.breach_at(0)
         with self.assertRaises(Exception):
             settle(self.c, self.ag)
@@ -283,7 +286,7 @@ class TestBreachSettlement(unittest.TestCase):
     def test_installments_proven_ahead_of_the_default_still_count(self):
         prove(self.c, self.ag, 1, 5, due(0) + 100)
         self.breach_at(0)
-        set_now(due(0) + GRACE + 2 * WINDOW + 5)
+        set_now(LAST_DEADLINE(4) + 1)
         out = settle(self.c, self.ag)["settlement"]
         self.assertEqual((out["paid_on_time"], out["unproven"]), (1, 3))
 
@@ -291,27 +294,32 @@ class TestBreachSettlement(unittest.TestCase):
         self.breach_at(0)
         self.assertEqual(ag_of(self.c, self.ag)["status"], "active")
 
-    def test_proof_after_the_post_default_window_is_refused(self):
+    def test_later_proof_is_accepted_until_its_own_deadline(self):
         self.breach_at(0)
-        set_now(due(0) + GRACE + 2 * WINDOW + 5)
+        set_now(due(3) + GRACE + WINDOW)
+        as_(PAYER, self.c, "submit_proof", self.ag, 3, [url_for(1)])
+        set_now(due(3) + GRACE + WINDOW + 1)
         with self.assertRaises(Exception):
-            as_(PAYER, self.c, "submit_proof", self.ag, 3, [url_for(1)])
+            as_(PAYER, self.c, "submit_proof", self.ag, 3, [url_for(2)])
 
-    def test_proof_inside_the_post_default_window_is_accepted(self):
+    def test_later_proof_right_after_a_default_is_accepted(self):
         self.breach_at(0)
         as_(PAYER, self.c, "submit_proof", self.ag, 1, [url_for(1)])
 
     def test_unverified_proof_after_default_blocks_until_resolved(self):
         self.breach_at(0)
         as_(PAYER, self.c, "submit_proof", self.ag, 1, [url_for(1)])
-        set_now(due(0) + GRACE + 2 * WINDOW + 5)
+        set_now(LAST_DEADLINE(4) + 1)
         with self.assertRaises(Exception):
             settle(self.c, self.ag)
 
-    def test_not_proven_after_default_is_not_premature(self):
+    def test_not_proven_after_default_waits_for_the_cure_end(self):
         self.breach_at(0)
         as_(PAYER, self.c, "submit_proof", self.ag, 1, [url_for(1)])
         with explorer({url_for(1): "nothing"}):
+            with self.assertRaises(Exception):
+                as_(STRANGER, self.c, "verify_installment", self.ag, 1)
+            set_now(due(1) + GRACE + 1)
             out = json.loads(as_(STRANGER, self.c, "verify_installment", self.ag, 1))
         self.assertEqual(out["tier1_ruling"], "NOT_PROVEN")
 
@@ -388,7 +396,7 @@ class TestWrongfulDefault(unittest.TestCase):
         self.assertTrue(balanced(c)["balanced"])
 
     def test_a_default_stays_when_the_installment_is_never_proven(self):
-        set_now(due(0) + GRACE + 2 * WINDOW + 6)
+        set_now(LAST_DEADLINE(3) + 1)
         out = settle(self.c, self.ag)["settlement"]
         self.assertEqual(out["unproven"], 3)
         self.assertEqual(ag_of(self.c, self.ag)["bond_slashed"], "0")

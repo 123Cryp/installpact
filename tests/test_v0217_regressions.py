@@ -5,7 +5,7 @@ from unittest.mock import patch
 from _bootstrap import (
     M, gl, PAYEE, PAYER, STRANGER, JURORS, RECV, STAKE, FIRST_DUE, GRACE, WINDOW, INTERVAL, make_contract, active,
     create, ag_of, inst_of, as_, pay_as, set_now, now_offset, due, explorer, tx_json, tx_hash, url_for, prove,
-    balanced, finalize_all, appeal_installment, draw, vote_all, register_jurors, accept,
+    balanced, finalize_all, appeal_installment, draw, vote_all, register_jurors, accept, iso,
 )
 
 CURE_END_0 = FIRST_DUE + GRACE
@@ -175,18 +175,17 @@ class Fix3BreachFinality(unittest.TestCase):
         self.assertIsNone(rec["breach"])
         self.assertEqual(rec["reversed_defaults"], [0])
 
-    def test_final_unpaid_restores_with_a_fresh_window(self):
+    def test_final_unpaid_restores_the_default(self):
         set_now(now_offset() + 50)
         self.c._finalize_inst(inst_of(self.c, self.ag, 0), "NOT_PROVEN")
         breach = ag_of(self.c, self.ag)["breach"]
         self.assertFalse(breach["contested"])
         self.assertIn("restored_at", breach)
-        end = self.c._breach_window_end(ag_of(self.c, self.ag))
-        self.assertEqual(end, M.InstallPact._parse_iso(breach["restored_at"]) + M.datetime.timedelta(seconds=WINDOW))
+        self.assertEqual(breach["restored_at"], M.InstallPact._now_utc().isoformat())
 
     def test_restored_default_settles_with_no_slash(self):
         self.c._finalize_inst(inst_of(self.c, self.ag, 0), "NOT_PROVEN")
-        set_now(now_offset() + WINDOW + 1)
+        set_now(due(3) + GRACE + WINDOW + 1)
         out = json.loads(as_(STRANGER, self.c, "settle_agreement", self.ag))
         self.assertEqual(out["bond_slashed"], "0")
         self.assertEqual(out["settlement"]["unproven"], 4)
@@ -214,16 +213,14 @@ class Fix4BreachWindowScope(unittest.TestCase):
 
     def test_earlier_installments_keep_their_scheduled_deadline(self):
         self.declare(2)
-        ag = ag_of(self.c, self.ag)
         for i in (0, 1, 2):
-            self.assertEqual(self.c._effective_deadline(ag, i), self.c._times(ag, i)[3])
+            self.assertEqual(json.loads(self.c.get_installment(self.ag, i))["proof_deadline"], iso(due(i) + GRACE + WINDOW))
 
-    def test_later_installments_are_accelerated(self):
+    def test_later_installments_keep_their_scheduled_deadline(self):
         self.declare(1)
-        ag = ag_of(self.c, self.ag)
-        self.assertEqual(self.c._effective_deadline(ag, 3), self.c._breach_window_end(ag))
+        self.assertEqual(json.loads(self.c.get_installment(self.ag, 3))["proof_deadline"], iso(due(3) + GRACE + WINDOW))
 
-    def test_contested_default_does_not_accelerate(self):
+    def test_contested_default_does_not_shorten(self):
         as_(PAYER, self.c, "submit_proof", self.ag, 1, [url_for(5)])
         set_now(due(1) + GRACE + 5)
         with explorer({url_for(5): "nothing"}):
@@ -235,10 +232,10 @@ class Fix4BreachWindowScope(unittest.TestCase):
         set_now(now_offset() + WINDOW + 30)
         as_(PAYER, self.c, "submit_proof", self.ag, 2, [url_for(7)])
 
-    def test_view_reports_the_effective_deadline(self):
+    def test_view_reports_the_scheduled_deadline(self):
         self.declare(1)
         view = json.loads(self.c.get_installment(self.ag, 3))
-        self.assertLess(view["proof_deadline"], view["scheduled_proof_deadline"])
+        self.assertEqual(view["proof_deadline"], view["scheduled_proof_deadline"])
 
 
 class Fix5Drand(unittest.TestCase):
