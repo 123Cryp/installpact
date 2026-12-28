@@ -261,11 +261,12 @@ class TestVerifyNotProven(unittest.TestCase):
     def test_native_coin_cannot_pay_a_token_installment(self):
         self.assertEqual(self.ruling(tx_json(1, FIRST_DUE - 10, token=None, native_value=10 ** 30)), "NOT_PROVEN")
 
-    def test_unreachable_page_is_not_proven(self):
+    def test_unreachable_page_gives_no_ruling(self):
         with explorer({}):
             set_now(CURE_END_0 + 6)
-            out = json.loads(as_(STRANGER, self.c, "verify_installment", self.ag, 0))
-        self.assertEqual(out["tier1_ruling"], "NOT_PROVEN")
+            with self.assertRaises(Exception):
+                as_(STRANGER, self.c, "verify_installment", self.ag, 0)
+        self.assertEqual(inst_of(self.c, self.ag, 0)["status"], "submitted")
 
     def test_transaction_json_must_match_the_hash_in_the_url(self):
         self.assertEqual(self.ruling(tx_json(2, FIRST_DUE - 10)), "NOT_PROVEN")

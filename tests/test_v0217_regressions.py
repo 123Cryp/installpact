@@ -94,8 +94,11 @@ class Fix1TwoSourceCorroboration(unittest.TestCase):
         self.assertEqual(out["tier1_ruling"], "PAID_ON_TIME")
 
     def test_one_source_missing(self):
-        out = verify(self.c, self.ag, 0, {self.urls[0]: tx_json(1, FIRST_DUE - 10)}, CURE_END_0 + 5)
-        self.assertEqual(out["tier1_ruling"], "NOT_PROVEN")
+        with self.assertRaises(Exception):
+            verify(self.c, self.ag, 0, {self.urls[0]: tx_json(1, FIRST_DUE - 10)}, CURE_END_0 + 5)
+        self.assertEqual(inst_of(self.c, self.ag, 0)["status"], "submitted")
+        pages = {self.urls[0]: tx_json(1, FIRST_DUE - 10), self.urls[1]: "nothing"}
+        self.assertEqual(verify(self.c, self.ag, 0, pages, CURE_END_0 + 6)["tier1_ruling"], "NOT_PROVEN")
 
     def test_sources_disagree_on_the_facts(self):
         pages = {self.urls[0]: tx_json(1, FIRST_DUE - 10), self.urls[1]: tx_json(1, FIRST_DUE - 10, raw="200000000")}

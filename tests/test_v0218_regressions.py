@@ -231,8 +231,11 @@ class Task2StrictRecord(unittest.TestCase):
         R = gl.nondet.web.Response
         good = tx_json(1, FIRST_DUE - 10).encode()
         for resp in (R(404, {}, good), R(500, {}, good), R(301, {}, good), R(200, {}, b"\xff\xfe"),
-                     R(200, {}, b"x" * (M.MAX_FETCH_BYTES + 1)), R(200, {}, None)):
-            self.assertEqual(ruling_for(resp)[0], "NOT_PROVEN", resp.status)
+                     R(200, {}, b"x" * (M.MAX_FETCH_BYTES + 1))):
+            with self.assertRaises(Exception) as caught:
+                ruling_for(resp)
+            self.assertIn("could not be fetched", str(caught.exception))
+        self.assertEqual(ruling_for(R(200, {}, None))[0], "NOT_PROVEN")
 
     def test_the_browser_renderer_is_never_used(self):
         self.assertEqual(ruling_for(record())[0], "PAID_ON_TIME")

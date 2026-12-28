@@ -347,16 +347,18 @@ def _http_text(url) -> str:
 def _gather_pages(urls, anchors):
     pages = []
     for url in urls:
+        fetched = True
         try:
             content = _http_text(url)
         except Exception:
             content = ''
+            fetched = False
         content = content or ''
         tx = _extract_tx(content)
         if tx and tx['hash'] != _url_tx_hash(url):
             tx = None
         excerpt = json.dumps(tx, sort_keys=True) if tx else _excerpt(content, anchors)
-        pages.append({'url': url, 'excerpt_sha256': hashlib.sha256(excerpt.encode('utf-8', 'ignore')).hexdigest(), 'tx': tx, 'content': excerpt})
+        pages.append({'url': url, 'excerpt_sha256': hashlib.sha256(excerpt.encode('utf-8', 'ignore')).hexdigest(), 'tx': tx, 'content': excerpt, 'fetched': fetched})
     return pages
 
 def _manifest(pages):
@@ -405,6 +407,7 @@ def _frozen_intact(pages, root) -> bool:
 def _tier1_run(urls, cfg, advise=False) -> dict:
     try:
         pages = _gather_pages(urls, [cfg['recv'], cfg['payer']])
+        unavailable = [not p.pop('fetched', True) for p in pages]
         if cfg.get('structured'):
             empty = hashlib.sha256(b'').hexdigest()
             for p in pages:
@@ -415,6 +418,7 @@ def _tier1_run(urls, cfg, advise=False) -> dict:
         result['evidence_manifest'] = _manifest(pages)
         result['pages_with_address'] = [cfg['recv'] in str(p.get('content', '')).lower() for p in pages]
         result['frozen'] = pages
+        result['evidence_unavailable'] = any(unavailable)
         return result
     except Exception as exc:
         return {'error': type(exc).__name__}
@@ -424,7 +428,7 @@ def _tier1_agree(leader, mine) -> bool:
         return False
     if 'error' in leader or 'error' in mine:
         return False
-    for key in ('ruling_pre', 'candidates', 'text_bucket', 'structured_present', 'pages_with_address'):
+    for key in ('ruling_pre', 'candidates', 'text_bucket', 'structured_present', 'pages_with_address', 'evidence_unavailable'):
         if leader.get(key) != mine.get(key):
             return False
     if leader.get('advisory', '') not in ('', 'on_time', 'cure'):
@@ -741,7 +745,9 @@ class InstallPact(gl.Contract):
         if not re.fullmatch('(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\\.[0-9]{1,18})?(?:\\s*[A-Za-z]{1,12})?', amount_text) or len(amount_text) > 60:
             raise gl.vm.UserError("amount_per_installment must be a number optionally followed by one asset symbol, e.g. '250.5 USDC'")
         parsed = _parse_amount(amount_text)
-        if parsed is None or parsed[0] <= 0:
+        if parsed is None:
+            raise gl.vm.UserError('amount_per_installment is not a well-formed amount: no leading zeros, at most one space before the symbol')
+        if parsed[0] <= 0:
             raise gl.vm.UserError('amount_per_installment must be greater than zero')
         token = str(token_contract or '').strip().lower()
         if token and (not EVM_ADDRESS.fullmatch(token)):
@@ -942,6 +948,8 @@ class InstallPact(gl.Contract):
         ruling, tx_hash, note = self._apply_claims(case_id, result['candidates'], result['text_bucket'])
         reasoning = (note + ' ' + str(result.get('reasoning', ''))).strip()[:2000]
         if ruling == 'NOT_PROVEN':
+            if result.get('evidence_unavailable'):
+                raise gl.vm.UserError('An evidence page could not be fetched, so nothing was ruled; try again later')
             if now <= cure_end:
                 raise gl.vm.UserError('Payment is not proven yet; the payment window is still open, submit better proof or wait')
         frozen = [{'url': str(p.get('url', ''))[:300], 'excerpt_sha256': str(p.get('excerpt_sha256', ''))[:64], 'tx': p.get('tx'), 'content': str(p.get('content', ''))[:6000]} for p in result.get('frozen') or []][:self.MAX_PROOF_URLS]

@@ -496,13 +496,17 @@ def _gather_pages(urls, anchors):
     the sha256 of the whole fetched page, and the structured transaction
     facts (or None). A transaction record is frozen as its canonical facts,
     never as raw explorer JSON, so volatile fields such as a growing
-    confirmations counter cannot decide consensus."""
+    confirmations counter cannot decide consensus. `fetched` is false when
+    the page could not be read at all; _tier1_run removes it before the
+    pages are frozen."""
     pages = []
     for url in urls:
+        fetched = True
         try:
             content = _http_text(url)
         except Exception:
             content = ""
+            fetched = False
         content = content or ""
         tx = _extract_tx(content)
         if tx and tx["hash"] != _url_tx_hash(url):
@@ -513,6 +517,7 @@ def _gather_pages(urls, anchors):
             "excerpt_sha256": hashlib.sha256(excerpt.encode("utf-8", "ignore")).hexdigest(),
             "tx": tx,
             "content": excerpt,
+            "fetched": fetched,
         })
     return pages
 
@@ -575,6 +580,7 @@ def _tier1_run(urls, cfg, advise=False) -> dict:
     returned as a value, never raised out of the nondeterministic block."""
     try:
         pages = _gather_pages(urls, [cfg["recv"], cfg["payer"]])
+        unavailable = [not p.pop("fetched", True) for p in pages]
         if cfg.get("structured"):
             empty = hashlib.sha256(b"").hexdigest()
             for p in pages:
@@ -585,6 +591,7 @@ def _tier1_run(urls, cfg, advise=False) -> dict:
         result["evidence_manifest"] = _manifest(pages)
         result["pages_with_address"] = [cfg["recv"] in str(p.get("content", "")).lower() for p in pages]
         result["frozen"] = pages
+        result["evidence_unavailable"] = any(unavailable)
         return result
     except Exception as exc:
         return {"error": type(exc).__name__}
@@ -599,7 +606,8 @@ def _tier1_agree(leader, mine) -> bool:
         return False
     if "error" in leader or "error" in mine:
         return False
-    for key in ("ruling_pre", "candidates", "text_bucket", "structured_present", "pages_with_address"):
+    for key in ("ruling_pre", "candidates", "text_bucket", "structured_present", "pages_with_address",
+                "evidence_unavailable"):
         if leader.get(key) != mine.get(key):
             return False
     if leader.get("advisory", "") not in ("", "on_time", "cure"):
@@ -1003,7 +1011,9 @@ class InstallPact(gl.Contract):
         if not re.fullmatch(r"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,18})?(?:\s*[A-Za-z]{1,12})?", amount_text) or len(amount_text) > 60:
             raise gl.vm.UserError("amount_per_installment must be a number optionally followed by one asset symbol, e.g. '250.5 USDC'")
         parsed = _parse_amount(amount_text)
-        if parsed is None or parsed[0] <= 0:
+        if parsed is None:
+            raise gl.vm.UserError("amount_per_installment is not a well-formed amount: no leading zeros, at most one space before the symbol")
+        if parsed[0] <= 0:
             raise gl.vm.UserError("amount_per_installment must be greater than zero")
         token = str(token_contract or "").strip().lower()
         if token and not EVM_ADDRESS.fullmatch(token):
@@ -1240,7 +1250,9 @@ class InstallPact(gl.Contract):
         """Permissionless Tier 1. Validators fetch the submitted URLs, derive
         the categorical ruling themselves and must match the leader exactly
         on the ruling, the candidate payment list, the text verdict, which
-        pages carry the receiving address and the whole evidence manifest."""
+        pages carry the receiving address and the whole evidence manifest.
+        A page that could not be fetched never counts against the payer: no
+        unproven ruling is issued and the proof stays submitted."""
         ag = self._load(agreement_id)
         index = self._index_in_range(ag, index)
         if ag["status"] != "active":
@@ -1270,6 +1282,8 @@ class InstallPact(gl.Contract):
         ruling, tx_hash, note = self._apply_claims(case_id, result["candidates"], result["text_bucket"])
         reasoning = (note + " " + str(result.get("reasoning", ""))).strip()[:2000]
         if ruling == "NOT_PROVEN":
+            if result.get("evidence_unavailable"):
+                raise gl.vm.UserError("An evidence page could not be fetched, so nothing was ruled; try again later")
             if now <= cure_end:
                 raise gl.vm.UserError("Payment is not proven yet; the payment window is still open, submit better proof or wait")
         frozen = [

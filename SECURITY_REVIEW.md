@@ -1,18 +1,19 @@
-# InstallPact 0.2.22 security review
+# InstallPact 0.2.23 security review
 
 Scope: schema-strict validation of Blockscout transaction responses, on top of the frozen v0.2.18 baseline. Code review plus mocked tests only; nothing ran on a GenLayer network.
 
-## Fixed in 0.2.22
+## Fixed in 0.2.23
 
-| 0.2.21 behavior | Risk | 0.2.22 |
+| 0.2.21 behavior | Risk | 0.2.23 |
 |---|---|---|
 | A final default shortened later proof deadlines to one window after it became final, even when it was declared after that moment | A payee who declared late closed a later installment whose own proof window was still open, and settlement could credit its stake share to the payee at once | A default no longer changes any deadline, ruling or settlement share. The acceleration code is removed |
+| An evidence page that could not be fetched counted as an empty page | A permissionless verification during an explorer outage ruled a paid installment unproven; past the proof deadline neither a new proof nor an appeal could correct it | No unproven ruling while a page is unavailable; the proof stays submitted and can be verified later, or expires after three windows |
 
-All three review findings came from this acceleration, so it was removed instead of adjusted. `test_v0222_default_independence.py` covers the three scenarios and replays random histories with and without default declarations; every call result, installment state and settlement count must match, except the slash for a wrongful default.
+All three review findings came from the acceleration, so it was removed instead of adjusted. `test_v0222_default_independence.py` covers the three scenarios and replays random histories with and without default declarations; every call result, installment state and settlement count must match, except the slash for a wrongful default.
 
 Trade-offs: after a default, settlement waits for the remaining schedule, and a declaration gives the payee no financial advantage while it carries the slashing risk.
 
-Source: third steward review. Offline tests only so far; not yet run on GenLayer Studio.
+Source: third steward review for the first row, an external review for the second. Offline tests only so far; not yet run on GenLayer Studio.
 
 ## Fixed in 0.2.21
 
