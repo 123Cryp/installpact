@@ -14,7 +14,7 @@ Fix for a third steward review finding. When the payee declared a default later 
 - Behavior change: an agreement with a declared default settles at the end of the schedule, not earlier.
 - Interface and storage are unchanged (`tools/compat_check.py` against 0.2.21: compatible, 35 public methods, 16 storage fields). `index.html`: Settle is no longer offered early because of a default, and the declare dialog states the effect.
 - Tests: new `tests/test_v0222_default_independence.py` and `tests/test_v0223_unavailable_evidence.py`. Three older tests that expected an unproven ruling for an unreachable page were rewritten. 20 tests of the removed acceleration rules were deleted from `test_v0220_regressions.py` and `test_v0221_regressions.py`, and tests in three older files were rewritten to the new rule. 561 tests pass on both contract files.
-- Not yet deployed or run on GenLayer Studio.
+- Deployed and run by hand on GenLayer Studio at `0x03a28DB9276Ab1cCB13Ca847e1F018eE471FD207` (see TEST_REPORT.md). Appeals, jury rulings and an explorer outage were not exercised there.
 
 ## 1.0.2 (contract 0.2.21)
 

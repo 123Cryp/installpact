@@ -13,7 +13,7 @@ All three review findings came from the acceleration, so it was removed instead 
 
 Trade-offs: after a default, settlement waits for the remaining schedule, and a declaration gives the payee no financial advantage while it carries the slashing risk.
 
-Source: third steward review for the first row, an external review for the second. Offline tests only so far; not yet run on GenLayer Studio.
+Source: third steward review for the first row, an external review for the second. The first row was checked by hand on GenLayer Studio, the second in offline tests only (see TEST_REPORT.md).
 
 ## Fixed in 0.2.21
 
@@ -53,4 +53,4 @@ Source: steward review of the 1.0.0 submission. Checked by hand on GenLayer Stud
 5. **Schema inconsistency.** The swagger requires `TokenInfo.address` but defines `address_hash`; the contract follows the defined property and live data.
 6. **Confirmation threshold.** Near 5 confirmations validators may disagree; retry resolves it.
 7. **Jury pool storage** grows with the number of eligible jurors (since 0.2.17).
-8. **Limited live validation.** `gl.nondet.web.get` and the parser ran against real Base Sepolia Blockscout responses in manual GenLayer Studio runs. Appeals, jury rulings and drand relay access have only been exercised in mocks. Nothing has run on a testnet or mainnet.
+8. **Limited live validation.** `gl.nondet.web.get` and the parser ran against real Base Sepolia Blockscout responses in manual GenLayer Studio runs. One jury-confirmed appeal was run on Studio with the 1.0.0 contract; later versions exercised appeals, jury rulings and drand only in mocks. Nothing has run on a testnet or mainnet.

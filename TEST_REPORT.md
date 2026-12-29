@@ -59,6 +59,37 @@ The sections below for older baselines were recorded with the test files of vers
 | `IP_CONTRACT=<v0.2.18>/contract.py python3 -m unittest discover -s tests -p "test_v0219*"` | Ran 25: 12 failures, 13 pass. The 12 are exactly the loosened rules; the 13 cover valid responses (unchanged behavior) and cases v0.2.18 already rejected. |
 | `IP_CONTRACT=<v0.2.18>/contract.py python3 -m unittest discover -s tests` | Ran 539: 15 failures = the 12 above + the 3 v0.2.18 tests now asserting stricter behavior (`test_decimals_only_on_the_token_are_enough`, `test_confirmations_threshold`, `test_null_transfer_list_is_an_empty_list`). No other test changed outcome. |
 
+## Live GenLayer Studio run (contract 0.2.23)
+
+Run by hand on GenLayer Studio on 29 December 2026, contract `0x03a28DB9276Ab1cCB13Ca847e1F018eE471FD207`. Two agreements, 2 installments each, stake 30 GEN per side, first_due 16:10, interval 1800 s, grace 300 s, window 600 s. Evidence: Base Sepolia transactions of 0.000001 ETH read through Blockscout JSON. Studio only, not an audit and not a claim of production readiness. Explorer data is not cryptographic proof. All times are UTC.
+
+### ag_0: late default declaration (third review)
+
+| Step | Result |
+|---|---|
+| No proof for installment 1; payee declares default at 16:38:13, later than its proof deadline (16:25) plus one window (16:35) | SUCCESS |
+| `get_installment` for installment 2 | `proof_deadline` 16:55, equal to the scheduled deadline, status pending |
+| Payee calls `settle_agreement` at 16:40:52 | ERROR "Installment 1 is not final yet" (zero-based index) |
+| Payer proves installment 2, verified | PAID_ON_TIME |
+| Settle after the appeal window | GRADUATED, 1 on time, 1 unproven, to payee 45, to payer 15 |
+
+An offline replay of the same relative timing on 0.2.21 settles the agreement at once as DEFAULTED with 2 unproven.
+
+### ag_1: provisional default, then reversed (first and second review)
+
+| Step | Result |
+|---|---|
+| Unrelated older payment submitted for installment 1 and verified; payee declares default | SUCCESS |
+| Valid payment submitted for installment 1 and verified | default contested |
+| Unrelated older payment submitted for installment 2 and verified at 16:25:52, before its due time | ERROR "Payment is not proven yet; the payment window is still open, submit better proof or wait" |
+| Finalize installment 1 | `breach` = null, `reversed_defaults` = [0] |
+| Valid payment submitted for installment 2 and verified | PAID_ON_TIME |
+| Settle after the appeal window | FULFILLED, 2 on time, 0 unproven, payee stake slashed 9 GEN (to payee 21, to payer 39) |
+
+One more payee call returned ERROR between the two settlements; its message was not captured. After both `withdraw` calls, `get_accounting` returned balanced, with balance, escrow, pending, jurors and bonds all 0.
+
+Not exercised on Studio with this version: appeals and jury rulings, drand, and the refusal to rule while an evidence page is unavailable (offline tests only).
+
 ## Live GenLayer Studio run (contract 0.2.21, before the 0.2.23 fix)
 
 Run by hand on GenLayer Studio on 22 December 2026, contract `0x206dA1ef57C466C458f492C245567e70b85D2391`. Three agreements, 2 installments each, stake 30 GEN per side. Evidence: Base Sepolia transactions of 0.0001 ETH read through Blockscout JSON. This is a Studio run only, not an audit, and not a claim of production readiness. Explorer data is not cryptographic proof. All times are UTC.
